@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- "Needs charge" is known right after a restart again (it is worked out from the restored battery level).
+
 ## 0.1.2
 
 - A Home Assistant restart no longer shows a sleeping gun as switched on: the cached advertisement Home Assistant replays at start-up is ignored when it is older than 60 s.

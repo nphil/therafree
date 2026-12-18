@@ -170,6 +170,7 @@ class TheraCoordinator:
     def restore_battery(self, value: int) -> None:
         if self.battery is None:
             self.battery = value
+            self._notify()  # Needs charge is derived from it
 
     def restore_last_seen(self, value: datetime) -> None:
         if self.last_seen is None:

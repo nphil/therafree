@@ -82,6 +82,7 @@ async def test_restore_last_known_values(hass, entry, connector):
     assert state_of(hass, "used_today") == "7"
     assert coordinator.usage.last_used == now
     assert state_of(hass, "switched_on", "binary_sensor") == "off"  # never fabricated as on
+    assert state_of(hass, "needs_charge", "binary_sensor") == "off"  # derived from the restored 61 %
 
 
 async def test_used_today_resets_at_midnight(hass, entry, connector):
