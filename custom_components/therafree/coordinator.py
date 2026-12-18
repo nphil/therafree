@@ -7,12 +7,12 @@ subscription only.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 import logging
 from typing import Any
 
 from homeassistant.components import bluetooth
-from homeassistant.components.bluetooth import BluetoothCallbackMatcher, BluetoothServiceInfoBleak
+from homeassistant.components.bluetooth import MONOTONIC_TIME, BluetoothCallbackMatcher, BluetoothServiceInfoBleak
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
@@ -232,10 +232,15 @@ class TheraCoordinator:
     # ------------------------------------------------------------------ inputs ---------
     @callback
     def _on_advertisement(self, info: BluetoothServiceInfoBleak, _change: Any) -> None:
+        # Home Assistant replays the last cached advertisement when the callback is registered
+        # (start-up, reload). One older than the window says nothing about the gun being on now.
+        age = max(MONOTONIC_TIME() - info.time, 0.0)
+        if age > SWITCHED_ON_WINDOW:
+            return
         changed = not self.switched_on
-        self._last_adv = self.hass.loop.time()
+        self._last_adv = self.hass.loop.time() - age
         self._arm_off_timer()
-        now = dt_util.utcnow()
+        now = dt_util.utcnow() - timedelta(seconds=age)
         if self.last_seen is None or (now - self.last_seen).total_seconds() >= LAST_SEEN_STEP:
             self.last_seen = now
             changed = True

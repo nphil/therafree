@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- A Home Assistant restart no longer shows a sleeping gun as switched on: the cached advertisement Home Assistant replays at start-up is ignored when it is older than 60 s.
+
 ## 0.1.1
 
 - "Last seen" now moves while the gun is connected (a connected gun stops advertising, so status replies count as a sighting).

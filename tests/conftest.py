@@ -47,7 +47,9 @@ def status_frame(state: int = 1, *, setpoint: int = 1750, live: int = 1735, forc
     return reply(0x10, bytes(data))
 
 
-def make_service_info(name: str = "Mini+", address: str = ADDRESS, rssi: int = -85) -> BluetoothServiceInfoBleak:
+def make_service_info(
+    name: str = "Mini+", address: str = ADDRESS, rssi: int = -85, age: float = 0.0
+) -> BluetoothServiceInfoBleak:
     device = BLEDevice(address=address, name=name, details={})
     return BluetoothServiceInfoBleak(
         name=name,
@@ -68,7 +70,7 @@ def make_service_info(name: str = "Mini+", address: str = ADDRESS, rssi: int = -
             tx_power=-127,
         ),
         connectable=True,
-        time=time.monotonic(),
+        time=time.monotonic() - age,
         tx_power=-127,
     )
 

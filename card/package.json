@@ -1,6 +1,6 @@
 {
   "name": "therafree-card",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "TheraFree card: a Home Assistant dashboard card for Theragun massage guns over Bluetooth, in the Lucent design language.",
   "license": "MIT",
   "private": true,

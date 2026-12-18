@@ -28,6 +28,7 @@ advertisement ──► TheraCoordinator ──► TheraLink (one background tas
 - Five minutes of continuous non-running state: disconnect, ignore advertisements for 2 minutes (not a fault).
 - Three unanswered requests in a row end the session and count as a failure.
 - The gun hanging up means it went to sleep: Switched on and Running turn off at once. A later advertisement switches it on again.
+- Home Assistant replays the last cached advertisement when the integration registers its callback (start-up, reload). An advertisement older than 60 s is ignored, so a restart never shows a sleeping gun as switched on or tries to connect to it.
 - Availability is not tied to the link: only Charging is unavailable while not connected.
 
 ## Lifecycle

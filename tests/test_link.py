@@ -49,6 +49,16 @@ async def test_setup_returns_when_radio_hangs(hass, entry, connector):
     assert coordinator.link.quiet_for > 0
 
 
+async def test_stale_replayed_advertisement_is_ignored(hass, entry, connector):
+    """A cached advertisement replayed at start-up must not switch the gun on or connect."""
+    coordinator = await setup_entry(hass, entry)
+    coordinator._on_advertisement(make_service_info(age=125.0), None)
+    await asyncio.sleep(0.05)
+    assert not coordinator.switched_on and not coordinator.link.busy
+    assert connector.calls == 0
+    assert coordinator.last_seen is None
+
+
 async def test_session_populates_state(hass, entry, connector):
     coordinator = await setup_entry(hass, entry)
     advert(coordinator)
