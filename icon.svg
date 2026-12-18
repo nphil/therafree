@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="TheraFree">
+  <rect width="256" height="256" rx="56" fill="#0c2132"/>
+  <g transform="translate(-10 14)">
+    <polygon points="98,98 62,186 134,186" fill="#f0f8fb" stroke="#f0f8fb" stroke-width="40" stroke-linejoin="round"/>
+    <line x1="118" y1="96" x2="160" y2="80" stroke="#f0f8fb" stroke-width="15" stroke-linecap="round"/>
+    <circle cx="180" cy="74" r="21" fill="#42b8eb"/>
+    <path d="M197.84 40.45A38 38 0 0 1 209.94 97.40" fill="none" stroke="#42b8eb" stroke-width="7.5" stroke-linecap="round"/>
+    <path d="M206.29 24.55A56 56 0 0 1 224.13 108.48" fill="none" stroke="#42b8eb" stroke-width="7.5" stroke-linecap="round"/>
+  </g>
+</svg>
