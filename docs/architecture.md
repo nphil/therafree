@@ -3,7 +3,7 @@
 ```
 advertisement ──► TheraCoordinator ──► TheraLink (one background task per session)
                       │  state, usage,         │ establish_connection (10 s), notify FFE1,
-                      │  restore, listeners    │ 0x20 once, 0x10 every 2 s / 10 s
+                      │  restore, listeners    │ 0x20 once, 0x10 every 2 s / 3 s
                       ▼
    entities (sensor, binary_sensor)     WebSocket: therafree/list, therafree/subscribe
 ```

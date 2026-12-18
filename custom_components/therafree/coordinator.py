@@ -277,6 +277,10 @@ class TheraCoordinator:
         self.status = status
         self.battery = status.battery
         self.charging = status.charging
+        # A connected gun often stops advertising, so a reply is the freshest sighting.
+        now_utc = dt_util.utcnow()
+        if self.last_seen is None or (now_utc - self.last_seen).total_seconds() >= LAST_SEEN_STEP:
+            self.last_seen = now_utc
         self.usage.update(status.running, dt_util.now())
         self._notify()
 

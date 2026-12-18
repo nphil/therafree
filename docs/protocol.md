@@ -32,7 +32,7 @@ Indexes are into the whole frame.
 | 7-8 | Force on the head, big-endian. **Meaning unverified**; 0 with no load |
 | 9-10 | Running time. **Unverified** (was 0 while running freely); not exposed |
 | 12 | Error bits |
-| 13-14 | Speed setpoint, big-endian, rpm. Mini gen 2 published speeds: 1750 / 2100 / 2400 = level 1 / 2 / 3 (levels 2 and 3 not yet seen live; mapped by nearest) |
+| 13-14 | Speed setpoint, big-endian, rpm. Mini gen 2: 1750 / 2100 / 2400 = level 1 / 2 / 3 (1750 and 2400 seen live; 2100 from the published spec; mapped by nearest) |
 | 19 | Battery % in the low 7 bits; charging in the top bit |
 
 Sample, running at speed 1, 43 %: `bbf510100106c700000000000006d6000000002b`.
@@ -47,6 +47,6 @@ A speed-set command exists but TheraFree does not use it: it is monitoring only.
 
 ## Session policy
 
-Connect when an advertisement is heard (bounded to 10 s). Start notifications on FFE1, request version once, then status every 2 s while running and every 10 s in standby, one request at a time, 3 s reply timeout. Disconnect after 5 minutes of continuous standby.
+Connect when an advertisement is heard (bounded to 10 s). Start notifications on FFE1, request version once, then status every 2 s while running and every 3 s in standby, one request at a time, 3 s reply timeout. Disconnect after 5 minutes of continuous standby.
 
 Gen 4 guns (Pro, Elite, Prime) use the same service and frames; only the mini gen 2 is tested.

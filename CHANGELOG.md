@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- "Last seen" now moves while the gun is connected (a connected gun stops advertising, so status replies count as a sighting).
+- Standby status check every 3 s instead of 10 s, so pressing the button shows as running within a few seconds.
+- Speed level 3 (2400 rpm) confirmed on a real mini.
+
 ## 0.1.0
 
 First release.

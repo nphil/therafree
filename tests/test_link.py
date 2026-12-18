@@ -34,7 +34,7 @@ async def test_production_policy_values():
     assert PRODUCTION["STANDBY_LIMIT"] == 300.0
     assert PRODUCTION["QUIET_AFTER_SAFETY"] == 120.0
     assert PRODUCTION["CONNECT_TIMEOUT"] == 10.0
-    assert (PRODUCTION["POLL_RUNNING"], PRODUCTION["POLL_STANDBY"]) == (2.0, 10.0)
+    assert (PRODUCTION["POLL_RUNNING"], PRODUCTION["POLL_STANDBY"]) == (2.0, 3.0)
 
 
 async def test_setup_returns_when_radio_hangs(hass, entry, connector):
