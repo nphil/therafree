@@ -1,0 +1,60 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Add a Theragun",
+        "description": "Switch the Theragun on so it can be found, then pick it.",
+        "data": {
+          "address": "Theragun"
+        }
+      },
+      "bluetooth_confirm": {
+        "title": "Add {name}",
+        "description": "Add {name} to Home Assistant? TheraFree only watches it while it is switched on."
+      }
+    },
+    "abort": {
+      "no_devices_found": "No Theragun found. Switch it on and try again.",
+      "already_configured": "This Theragun is already added.",
+      "already_in_progress": "This Theragun is already being added."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "TheraFree options",
+        "data": {
+          "charge_threshold": "Needs charge below"
+        },
+        "data_description": {
+          "charge_threshold": "The battery level, in percent, below which Needs charge turns on."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "battery": { "name": "Battery" },
+      "speed": { "name": "Speed" },
+      "percussions": { "name": "Percussions" },
+      "last_used": { "name": "Last used" },
+      "last_session": { "name": "Last session" },
+      "used_today": { "name": "Used today" },
+      "last_seen": { "name": "Last seen" },
+      "signal": { "name": "Signal" }
+    },
+    "binary_sensor": {
+      "switched_on": { "name": "Switched on" },
+      "running": { "name": "Running" },
+      "charging": { "name": "Charging" },
+      "needs_charge": { "name": "Needs charge" }
+    }
+  },
+  "services": {
+    "release_link": {
+      "name": "Release link",
+      "description": "Disconnects from every Theragun now and leaves it alone for two minutes."
+    }
+  }
+}

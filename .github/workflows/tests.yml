@@ -1,0 +1,19 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install Home Assistant and its test harness
+        run: |
+          uv venv -p 3.14
+          uv pip install "pytest-homeassistant[bluetooth]" pyflakes
+      - run: uv run --no-project python -m pyflakes custom_components tests tools
+      - run: uv run --no-project pytest

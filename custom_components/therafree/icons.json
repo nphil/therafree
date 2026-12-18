@@ -1,0 +1,19 @@
+{
+  "entity": {
+    "sensor": {
+      "speed": { "default": "mdi:speedometer" },
+      "percussions": { "default": "mdi:vibrate" },
+      "last_used": { "default": "mdi:history" },
+      "last_session": { "default": "mdi:timer-outline" },
+      "used_today": { "default": "mdi:timer-sand" },
+      "last_seen": { "default": "mdi:eye-clock-outline" }
+    },
+    "binary_sensor": {
+      "switched_on": { "default": "mdi:power", "state": { "off": "mdi:power-off" } },
+      "running": { "default": "mdi:vibrate", "state": { "off": "mdi:vibrate-off" } }
+    }
+  },
+  "services": {
+    "release_link": { "service": "mdi:bluetooth-off" }
+  }
+}

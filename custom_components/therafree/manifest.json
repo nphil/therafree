@@ -1,0 +1,19 @@
+{
+  "domain": "therafree",
+  "name": "TheraFree",
+  "bluetooth": [
+    {"local_name": "Mini+", "service_uuid": "0000ffe0-0000-1000-8000-00805f9b34fb", "connectable": true},
+    {"local_name": "Pro", "service_uuid": "0000ffe0-0000-1000-8000-00805f9b34fb", "connectable": true},
+    {"local_name": "Elite", "service_uuid": "0000ffe0-0000-1000-8000-00805f9b34fb", "connectable": true},
+    {"local_name": "Prime", "service_uuid": "0000ffe0-0000-1000-8000-00805f9b34fb", "connectable": true}
+  ],
+  "codeowners": ["@nphil"],
+  "config_flow": true,
+  "dependencies": ["bluetooth_adapters", "http", "websocket_api"],
+  "documentation": "https://github.com/nphil/therafree",
+  "integration_type": "device",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/nphil/therafree/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}
