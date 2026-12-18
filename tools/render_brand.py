@@ -8,9 +8,9 @@ Writes the eight images Home Assistant serves straight from
     logo.png        864x256      dark_logo.png        864x256
     logo@2x.png     1728x512     dark_logo@2x.png     1728x512
 
-The mark: a rounded-triangle body (the mini's silhouette) with a short arm and a ball head, and
-two open arcs beside the head (motion, "free" of the cable and the cloud). The icon uses a deep
-navy plate with a white body and sky-blue head; the ``dark_*`` variants use a light plate so they
+The mark: the mini from the front on one vertical axis (rounded inverted-triangle body, inset panel, neck,
+sky-blue ball head, two short open arcs each side of it). The icon uses a deep
+navy plate; the ``dark_*`` variants use a light plate so they
 stay legible on a dark Home Assistant header. Logos are the plate icon plus the wordmark on a
 transparent background (dark text for ``logo``, light text for ``dark_logo``).
 ``../icon.svg`` is the same mark as hand-authored vector art; this script does not read it.
@@ -34,16 +34,18 @@ FONT_CANDIDATES = (
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
 )
 
-# Geometry in a 256x256 reference space (identical numbers to ../icon.svg).
+# Geometry in a 256x256 reference space (identical numbers to ../icon.svg). Front view of the
+# mini on the vertical axis x=128: wide rounded top narrowing to the bottom, inset panel, neck, ball.
 PLATE_RX = 56.0
-BODY_INNER = ((98.0, 98.0), (62.0, 186.0), (134.0, 186.0))  # triangle, before rounding
-BODY_R = 20.0  # rounding radius (stroke half-width of the inner triangle)
-ARM = ((118.0, 96.0), (160.0, 80.0))
-ARM_W = 15.0
-BALL = (180.0, 74.0, 21.0)  # cx, cy, r
-ARCS = ((38.0, 7.5), (56.0, 7.5))  # radius around the ball, stroke width
-ARC_FROM, ARC_TO = -62.0, 38.0  # degrees, 0 = right
-MARK_DX, MARK_DY = -10.0, 14.0  # centres the mark on the plate (the SVG uses the same translate)
+BODY_INNER = ((84.0, 70.0), (172.0, 70.0), (128.0, 120.0))  # triangle, before rounding
+BODY_R = 30.0  # rounding radius (stroke half-width of the inner triangle)
+PANEL = (76.0, 56.0, 180.0, 96.0, 20.0)  # inset front panel outline: x0, y0, x1, y1, radius
+PANEL_W = 4.0
+NECK = (120.0, 146.0, 136.0, 170.0)
+BALL = (128.0, 194.0, 25.0)  # cx, cy, r
+ARC_RADII = (38.0, 53.0)
+ARC_W = 8.0
+ARC_HALF = 36.0  # each arc spans +-this many degrees around the horizontal
 
 PALETTES = {
     "light": {"plate": (12, 33, 50), "body": (240, 248, 251), "accent": (66, 184, 235), "text": (12, 33, 50), "word": (20, 138, 188)},
@@ -58,11 +60,11 @@ def load_font(size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.load_default(size=size)
 
 
-def _draw_mark(d: ImageDraw.ImageDraw, ox: float, oy: float, k: float, body, accent) -> None:
+def _draw_mark(d: ImageDraw.ImageDraw, ox: float, oy: float, k: float, body, accent, plate) -> None:
     """Draw the mark with its 256-space origin at (ox, oy), scaled by k."""
 
     def p(x: float, y: float) -> tuple[float, float]:
-        return ox + (x + MARK_DX) * k, oy + (y + MARK_DY) * k
+        return ox + x * k, oy + y * k
 
     r = BODY_R * k
     pts = [p(*v) for v in BODY_INNER]
@@ -71,23 +73,23 @@ def _draw_mark(d: ImageDraw.ImageDraw, ox: float, oy: float, k: float, body, acc
         d.line([a, b], fill=body, width=round(2 * r))
     for x, y in pts:
         d.ellipse((x - r, y - r, x + r, y + r), fill=body)
-    # arm
-    a, b = p(*ARM[0]), p(*ARM[1])
-    d.line([a, b], fill=body, width=round(ARM_W * k))
-    for x, y in (a, b):
-        d.ellipse((x - ARM_W * k / 2, y - ARM_W * k / 2, x + ARM_W * k / 2, y + ARM_W * k / 2), fill=body)
-    # ball head
+    x0, y0 = p(PANEL[0], PANEL[1])
+    x1, y1 = p(PANEL[2], PANEL[3])
+    d.rounded_rectangle((x0, y0, x1, y1), radius=PANEL[4] * k, outline=plate, width=round(PANEL_W * k))
+    d.rectangle((*p(NECK[0], NECK[1]), *p(NECK[2], NECK[3])), fill=body)
     cx, cy = p(BALL[0], BALL[1])
     br = BALL[2] * k
     d.ellipse((cx - br, cy - br, cx + br, cy + br), fill=accent)
-    # open arcs
-    for radius, width in ARCS:
-        rr, w = radius * k, width * k
-        outer = rr + w / 2  # Pillow draws the stroke inward from the bounding box
-        d.arc((cx - outer, cy - outer, cx + outer, cy + outer), ARC_FROM, ARC_TO, fill=accent, width=round(w))
-        for ang in (ARC_FROM, ARC_TO):  # round caps
-            ex, ey = cx + rr * math.cos(math.radians(ang)), cy + rr * math.sin(math.radians(ang))
-            d.ellipse((ex - w / 2, ey - w / 2, ex + w / 2, ey + w / 2), fill=accent)
+    w = ARC_W * k
+    for radius in ARC_RADII:
+        outer = radius * k + w / 2  # Pillow draws the stroke inward from the bounding box
+        box = (cx - outer, cy - outer, cx + outer, cy + outer)
+        for lo, hi in ((-ARC_HALF, ARC_HALF), (180 - ARC_HALF, 180 + ARC_HALF)):
+            d.arc(box, lo, hi, fill=accent, width=round(w))
+            for ang in (lo, hi):
+                ex = cx + radius * k * math.cos(math.radians(ang))
+                ey = cy + radius * k * math.sin(math.radians(ang))
+                d.ellipse((ex - w / 2, ey - w / 2, ex + w / 2, ey + w / 2), fill=accent)
 
 
 def render_icon(size: int, variant: str) -> Image.Image:
@@ -96,7 +98,7 @@ def render_icon(size: int, variant: str) -> Image.Image:
     img = Image.new("RGBA", (big, big), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     d.rounded_rectangle((0, 0, big - 1, big - 1), radius=PLATE_RX * big / 256, fill=pal["plate"])
-    _draw_mark(d, 0, 0, big / 256, pal["body"], pal["accent"])
+    _draw_mark(d, 0, 0, big / 256, pal["body"], pal["accent"], pal["plate"])
     return img.resize((size, size), Image.LANCZOS)
 
 
