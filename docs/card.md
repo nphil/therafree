@@ -83,6 +83,7 @@ node dev/shots.mjs --cdp http://127.0.0.1:9222 --out /tmp/therafree-shots [--doc
 
 Needs the dev server running and a Chromium with remote debugging. It shoots 390 and 1100 px wide in flat-dark, flat-light and glass-dark for running speed 2, off with a last-known battery, charging and low battery, then checks each for text that overlaps, touches other text or sits outside the card, and checks 320 px (no horizontal scroll) and 200 % text for the running, low, never-seen, unavailable and no-gun states. It exits 1 when a check fails. `--docs` also writes the pictures below.
 
+![Running at speed 2, flat dark, 1100 px](images/card-running-flat-dark-1100.webp)
 ![Running at speed 2, glass dark, 390 px](images/card-running-glass-dark-390.webp)
 ![Off with the last-known battery, flat light, 1100 px](images/card-off-flat-light-1100.webp)
 ![Charging, flat dark, 390 px](images/card-charging-flat-dark-390.webp)
@@ -90,4 +91,4 @@ Needs the dev server running and a Chromium with remote debugging. It shoots 390
 
 ### The gun render against the reference photo
 
-`dev/compare.html` draws the render next to a reference photo at the same scale, with an overlay, and measures the silhouette (intersection over union and the largest gap on the outline). The photos are copyrighted and are not in the repository: the dev server serves them from `THERAFREE_REF`, else the git-ignored `reference-photos/` of the repository, else a `therafree-ref` folder next to it, as `/ref/mini-gen2-front.jpg`. The outline in `src/gun/geometry.ts` is a cubic fit to the front photo; its silhouette matches at 99.2 % IoU. The interior (pill, chin, head, side button) is drawn by hand, not traced.
+`dev/compare.html` draws the render next to a reference photo at the same scale, with an overlay, and measures the silhouette (intersection over union and the largest gap on the outline). The photos are copyrighted and are not in the repository: the dev server serves them from `THERAFREE_REF`, else the git-ignored `reference-photos/` of the repository, else a `therafree-ref` folder next to it, as `/ref/mini-gen2-front.jpg`. The outline in `src/gun/geometry.ts` is a cubic fit to the front photo; its silhouette (body, collar and ball head) matches at about 98.8 % IoU, 93 % for the head region alone. The interior (pill, chin, head shading, side button) is drawn by hand, not traced.

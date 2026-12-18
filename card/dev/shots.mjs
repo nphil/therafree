@@ -69,7 +69,7 @@ async function shoot({ state, theme, width, text = 100, name, doc }) {
 
 try {
   for (const [state, label] of SCENES) for (const theme of THEMES) for (const width of WIDTHS) {
-    const keep = (state === "running2" && theme === "glass-dark" && width === 390) || (state === "off" && theme === "flat-light" && width === 1100) || (state === "charging" && theme === "flat-dark" && width === 390) || (state === "low" && theme === "flat-light" && width === 390);
+    const keep = (state === "running2" && theme === "glass-dark" && width === 390) || (state === "running2" && theme === "flat-dark" && width === 1100) || (state === "off" && theme === "flat-light" && width === 1100) || (state === "charging" && theme === "flat-dark" && width === 390) || (state === "low" && theme === "flat-light" && width === 390);
     await shoot({ state, theme, width, name: `${label}-${theme}-${width}`, doc: docs && keep ? `card-${label}-${theme}-${width}` : undefined });
   }
   for (const state of ["running2", "low", "neverseen", "unavailable", "nodevice"]) {

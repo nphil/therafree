@@ -16,6 +16,23 @@ Home Assistant integration (domain `therafree`) and Lovelace card for Therabody 
 
 Read `docs/architecture.md` first; the link policy and WebSocket contract are there.
 
+## Card (`card/`)
+
+Lit + TypeScript, bundled by esbuild into `custom_components/therafree/www/therafree-card.js` (committed). Read `docs/card.md` first. This server sets `NODE_ENV=production`, so install with `NODE_ENV=development npm ci --include=dev`.
+
+```bash
+cd card
+npm run build        # writes the committed bundle; rebuild and commit it with every card change
+npm run typecheck && npm test
+npm run dev          # build dev/dist and serve the harness on :8770: /dev/index.html (fake hass, themes, states), /dev/compare.html (render vs photo)
+node dev/shots.mjs --cdp <chromium debug url> --out <dir> [--docs]   # screenshots plus overlap, clipping and scroll checks; exits 1 on failure
+```
+
+- Only the data in `docs/card.md` is used: `therafree/list`, `therafree/subscribe`, entity states and history of the Running entity. Keep it in step with `websocket_api.py`.
+- Everything that runs (subscription, history, clock) is gated by an `IntersectionObserver`; no `position: fixed`, no window listeners, colours only from HA theme variables and `--lu-*` tokens.
+- The harness serves reference photos from `THERAFREE_REF`, else `reference-photos/`, else `../therafree-ref`. Never copy them into the repository and never commit a screenshot that contains one (the comparison page shows the photo).
+- Change the card, rebuild the bundle, refresh `docs/images/card-*.webp` with `--docs` if it looks different, and update `docs/card.md` in the same commit.
+
 ## Run the checks
 
 ```bash

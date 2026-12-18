@@ -4,7 +4,7 @@
  *  Query: `phase` (off|on|running), `speed` (1-3), `charging=1`, `low=1`, `dim=1`, `theme` (light|dark), `photo=front|quarter`. */
 import { LitElement, css, html } from "lit";
 import type { TemplateResult } from "lit";
-import { BODY_PATH, HEAD_PATH, SHAFT, VIEW_BOX } from "../src/gun/geometry.ts";
+import { SHAFT, SILHOUETTE_PATHS, VIEW_BOX } from "../src/gun/geometry.ts";
 import { gunSvg, gunStyles } from "../src/gun/gun.ts";
 import type { GunPhase } from "../src/gun/gun.ts";
 
@@ -14,7 +14,7 @@ const speed = Number(q.get("speed") ?? (phase === "running" ? 2 : 0));
 const dark = q.get("theme") === "dark";
 const photo = q.get("photo") === "quarter" ? "/ref/mini-gen2-three-quarter.png" : "/ref/mini-gen2-front.jpg";
 
-interface Metrics { iou: number; maxGap: number; areaPhoto: number; areaRender: number }
+interface Metrics { iou: number; headIou: number; maxGap: number; areaPhoto: number; areaRender: number }
 
 async function measure(): Promise<Metrics | undefined> {
   if (photo.endsWith(".png")) return undefined;
@@ -34,18 +34,20 @@ async function measure(): Promise<Metrics | undefined> {
   const a = read((g) => g.drawImage(img, 0, 0, size, size));
   const b = read((g) => {
     g.fillStyle = "#000";
-    g.fill(new Path2D(BODY_PATH));
-    g.fill(new Path2D(HEAD_PATH));
+    for (const path of SILHOUETTE_PATHS) g.fill(new Path2D(path));
     g.fillRect(SHAFT.x, SHAFT.y, SHAFT.width, SHAFT.height);
   });
-  let inter = 0, union = 0, areaPhoto = 0, areaRender = 0;
+  let inter = 0, union = 0, areaPhoto = 0, areaRender = 0, headInter = 0, headUnion = 0;
   for (let i = 0; i < a.length; i += 4) {
+    const inHead = i / 4 >= 826 * size;
     const pa = 0.3 * a[i] + 0.59 * a[i + 1] + 0.11 * a[i + 2] < 150;
     const pb = b[i] < 128;
     if (pa) areaPhoto++;
     if (pb) areaRender++;
     if (pa && pb) inter++;
     if (pa || pb) union++;
+    if (inHead && pa && pb) headInter++;
+    if (inHead && (pa || pb)) headUnion++;
   }
   // The largest gap on the outline: for every row, how far the left and right edges differ.
   let maxGap = 0;
@@ -60,7 +62,7 @@ async function measure(): Promise<Metrics | undefined> {
     if (al < 0 || bl < 0) continue;
     maxGap = Math.max(maxGap, Math.abs(al - bl), Math.abs(ar - br));
   }
-  return { iou: inter / union, maxGap, areaPhoto, areaRender };
+  return { iou: inter / union, headIou: headInter / headUnion, maxGap, areaPhoto, areaRender };
 }
 
 class Compare extends LitElement {
@@ -93,7 +95,7 @@ class Compare extends LitElement {
         <div><h3>Render</h3><div class="frame"><div class="gun-wrap">${gunSvg({ ...props, idp: "a" })}</div></div></div>
         <div><h3>Overlay</h3><div class="frame over">${this.view()}<div class="gun-wrap">${gunSvg({ ...props, idp: "b" })}</div></div></div>
       </div>
-      <pre>${this.metrics ? `silhouette IoU ${(this.metrics.iou * 100).toFixed(2)} %   largest edge gap ${this.metrics.maxGap} px (of 1200)   area photo ${this.metrics.areaPhoto} render ${this.metrics.areaRender}` : "measuring..."}</pre>`;
+      <pre>${this.metrics ? `silhouette IoU ${(this.metrics.iou * 100).toFixed(2)} %   head IoU ${(this.metrics.headIou * 100).toFixed(2)} %   largest edge gap ${this.metrics.maxGap} px (of 1200)   area photo ${this.metrics.areaPhoto} render ${this.metrics.areaRender}` : "measuring..."}</pre>`;
   }
 }
 customElements.define("tf-compare", Compare);

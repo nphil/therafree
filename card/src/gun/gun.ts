@@ -4,7 +4,7 @@
  *  and stops under prefers-reduced-motion. The trademark wordmark is deliberately not drawn. */
 import { css, html, svg } from "lit";
 import type { TemplateResult } from "lit";
-import { AXIS, BODY_PATH, FACE, HEAD_PATH, PANEL, SHAFT, VIEW_BOX } from "./geometry.ts";
+import { AXIS, BODY_PATH, COLLAR_PATH, FACE, FLANGE_PATH, HEAD_PATH, PANEL, SHAFT, VIEW_BOX } from "./geometry.ts";
 
 export type GunPhase = "off" | "on" | "running";
 
@@ -36,7 +36,9 @@ export function gunSvg(p: GunProps): TemplateResult {
       <linearGradient id=${id("face")} x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--g-face-1)" /><stop offset="1" style="stop-color:var(--g-face-2)" /></linearGradient>
       <linearGradient id=${id("chin")} x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--g-chin-1)" /><stop offset="1" style="stop-color:var(--g-chin-2)" /></linearGradient>
       <linearGradient id=${id("cone")} x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--g-cone-1)" /><stop offset=".45" style="stop-color:var(--g-cone-2)" /><stop offset="1" style="stop-color:var(--g-cone-3)" /></linearGradient>
-      <linearGradient id=${id("dome")} x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--g-dome-1)" /><stop offset="1" style="stop-color:var(--g-dome-2)" /></linearGradient>
+      <linearGradient id=${id("dome")} x1="0" y1="851" x2="0" y2="1040" gradientUnits="userSpaceOnUse"><stop offset="0" style="stop-color:var(--g-dome-1)" /><stop offset=".3" style="stop-color:var(--g-dome-1)" /><stop offset=".4" style="stop-color:var(--g-dome-2)" /><stop offset="1" style="stop-color:var(--g-dome-3)" /></linearGradient>
+      <linearGradient id=${id("round")} x1="466" y1="0" x2="725" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#000" stop-opacity=".38" /><stop offset=".22" stop-color="#000" stop-opacity=".05" /><stop offset=".6" stop-color="#000" stop-opacity="0" /><stop offset="1" stop-color="#000" stop-opacity=".42" /></linearGradient>
+      <radialGradient id=${id("glint")} gradientUnits="userSpaceOnUse" cx="512" cy="936" r="52" gradientTransform="translate(512 936) scale(1 .85) translate(-512 -936)"><stop offset="0" stop-color="#fff" stop-opacity=".3" /><stop offset="1" stop-color="#fff" stop-opacity="0" /></radialGradient>
       <linearGradient id=${id("rodl")} x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--g-cone-3)" /><stop offset="1" style="stop-color:var(--g-cone-2)" /></linearGradient>
       <mask id=${id("m-face")} maskUnits="userSpaceOnUse" x="150" y="150" width="900" height="720"><path d=${BODY_PATH} fill="#fff" stroke="#000" stroke-width=${FACE.rim * 2} /></mask>
       <radialGradient id=${id("halo")} cx="50%" cy="50%" r="50%"><stop offset="0" style="stop-color:var(--tf-accent)" stop-opacity=".30" /><stop offset=".6" style="stop-color:var(--tf-accent)" stop-opacity=".10" /><stop offset="1" style="stop-color:var(--tf-accent)" stop-opacity="0" /></radialGradient>
@@ -51,13 +53,14 @@ export function gunSvg(p: GunProps): TemplateResult {
         <rect x=${SHAFT.x + 23} y=${SHAFT.y} width=${SHAFT.width - 23} height=${SHAFT.height} style="fill:var(--g-rod)" />
       </g>
       <g class="head">
+        <path class="collar" d=${FLANGE_PATH} />
         <path d=${HEAD_PATH} fill=${ref("dome")} />
         <g clip-path=${ref("clip-head")}>
-          <path class="head-sheen" d="M440 900C520 880 680 880 750 900L750 968C680 950 520 950 440 968Z" />
-          <path class="collar" d="M500 852C555 866 635 866 690 852L698 874C640 888 550 888 492 874Z" fill=${ref("cone")} />
-          <path class="head-crease" d="M470 922C520 934 560 923 598 926C640 929 684 935 722 921" />
-          <path class="head-light" d="M478 960C494 996 534 1026 586 1032" />
+          <rect x="460" y="846" width="270" height="200" fill=${ref("round")} />
+          <path class="head-crease" d="M469 920C520 931 560 921 598 924C640 927 684 931 722 919" />
+          <rect x="460" y="846" width="270" height="200" fill=${ref("glint")} />
         </g>
+        <path class="collar" d=${COLLAR_PATH} />
         <path class="outline" d=${HEAD_PATH} />
       </g>
     </g>
@@ -95,8 +98,8 @@ export const gunStyles = css`
     --g-face-1: #565a61; --g-face-2: #484b51;
     --g-chin-1: #4a4d53; --g-chin-2: #3d4045;
     --g-cone-1: #4a4d53; --g-cone-2: #3c3f44; --g-cone-3: #2a2c30;
-    --g-dome-1: #4a4d53; --g-dome-2: #2a2c30;
-    --g-rod: #2a2c30;
+    --g-dome-1: #5a5d63; --g-dome-2: #3b3d42; --g-dome-3: #232427;
+    --g-rod: #383b40;
     --g-edge: color-mix(in srgb, var(--primary-text-color, #888) 30%, transparent);
     display: block; width: 100%; height: 100%; overflow: visible;
   }
@@ -105,9 +108,8 @@ export const gunStyles = css`
   .gun .panel { stroke: #0d0e10; stroke-opacity: .55; stroke-width: 5; }
   .gun .face-tint { fill: var(--tf-warm, #d98a1f); opacity: 0; }
   .gun[data-low="1"] .face-tint { opacity: .14; }
-  .gun .head-sheen { fill: #fff; fill-opacity: .035; }
-  .gun .head-crease { fill: none; stroke: #0c0d0f; stroke-opacity: .5; stroke-width: 3.5; stroke-linecap: round; }
-  .gun .head-light { fill: none; stroke: #fff; stroke-opacity: .12; stroke-width: 14; stroke-linecap: round; }
+  .gun .collar { fill: var(--g-rod); stroke: var(--g-edge); stroke-width: 2; }
+  .gun .head-crease { fill: none; stroke: #0c0d0f; stroke-opacity: .3; stroke-width: 4; stroke-linecap: round; }
   .gun .halo, .gun .button-glow { opacity: 0; }
   .gun .button { fill: #202226; stroke: #3b4a5c; stroke-width: 4.5; }
   .gun .button-dot { fill: #3b4a5c; }

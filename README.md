@@ -49,9 +49,26 @@ Action: `therafree.release_link` disconnects now and leaves the gun alone for tw
 
 Option (Configure on the integration): the battery level for **Needs charge**, 5 to 50 %.
 
-## Card
+## Dashboard card
 
-A dashboard card `custom:therafree-card` ships with the integration and is added to your dashboard resources automatically. See [docs/card.md](docs/card.md).
+<p align="center"><img src="docs/images/card-running-flat-dark-1100.webp" alt="The TheraFree card while the gun runs at speed 2" width="760"></p>
+
+The integration ships a card and adds it to your dashboard resources by itself. Pick **TheraFree** in the card picker, or add it in YAML:
+
+```yaml
+type: custom:therafree-card
+```
+
+Everything below is optional.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `device` | first gun | Which gun, when you have more than one: its config entry id or its name |
+| `image` | none | Your own picture instead of the drawn gun (address or data URL; the editor can import and shrink one) |
+| `image_fit` | `contain` | `contain` shows the whole picture, `cover` fills the frame |
+| `show_history` | `true` | The 7-day strip; `false` hides it |
+
+It shows a drawn gun that follows the real one (off, on, running at speed 1 to 3, charging, low battery), the battery with the time it was last seen, a live percussions and pressure readout while running, today and last session, and the last seven days. It follows your theme, dark or light, and works from 320 px wide. More in [docs/card.md](docs/card.md).
 
 ## Good to know
 
