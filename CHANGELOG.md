@@ -2,7 +2,7 @@
 
 ## 0.2.2
 
-- **Steadier pressure.** The gun's force reading jumps 2 to 4 lb between replies even under a steady hand. The integration now smooths it (median of the last five readings, an average, and a 1 lb deadband) so the card's meter holds still while you hold still. A press shows within about 0.75 s, and lifting the head reads 0 within about 0.5 s. The raw reading is still in the card's live data as `force_raw`.
+- **Steadier pressure.** The gun's force reading jumps 2 to 4 lb between replies even under a steady hand. The integration now smooths it (median of the last three readings, an average, and a 0.75 lb deadband) so the card's meter holds still while you hold still. A press shows within about 0.5 s and a small 2 to 3 lb change within about a second; lifting the head reads 0 within about 0.5 s. The raw reading is still in the card's live data as `force_raw`.
 
 ## 0.2.1
 

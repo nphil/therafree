@@ -31,7 +31,7 @@ The visual editor has a gun picker, a picture import (Fit or Fill) and a switch 
 
 ### Pressure meter
 
-While the motor runs the panel shows the force on the head in pounds (for example "12 lb"), a word and six segments, all updating about four times a second. The integration smooths the gun's jumpy reading, so a steady hand reads steady: a press shows within about 0.75 s and settles in about 1.5 s, and lifting the head shows 0 within about 0.5 s. It follows the Therabody app: the percentage is the force over the model's full scale (25 lb for the mini, from the integration), and the word is None at 0, Low under 30 %, Optimal from 30 to 60 % and High above 60 %. The number of lit segments is the percentage rounded up to the next sixth (none at 0 lb); that rule is ours, not taken from the app. Past the full scale the number keeps counting and the bar stays full. The meter has no animation.
+While the motor runs the panel shows the force on the head in pounds (for example "12 lb"), a word and six segments, all updating about four times a second. The integration smooths the gun's jumpy reading, so a steady hand reads steady: a press shows within about 0.5 s, a 2 to 3 lb change shows within about a second, and lifting the head shows 0 within about 0.5 s. It follows the Therabody app: the percentage is the force over the model's full scale (25 lb for the mini, from the integration), and the word is None at 0, Low under 30 %, Optimal from 30 to 60 % and High above 60 %. The number of lit segments is the percentage rounded up to the next sixth (none at 0 lb); that rule is ours, not taken from the app. Past the full scale the number keeps counting and the bar stays full. The meter has no animation.
 
 ### Controls
 

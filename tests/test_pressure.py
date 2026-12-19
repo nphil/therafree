@@ -18,9 +18,9 @@ def test_steady_hand_reads_steady():
     assert set(run(UNLOADED, smoother)) == {0}
     light = run(LIGHT, smoother)
     hard = run(HARD, smoother)
-    # Raw light readings span 5 to 10 lb and hard ones 7 to 14 lb; once settled the shown value barely moves.
-    assert max(light[6:]) - min(light[6:]) <= 1
-    assert max(hard[7:]) - min(hard[7:]) <= 1
+    # Raw light readings span 5 to 10 lb and hard ones 7 to 14 lb; once settled the shown value stays within 2 lb.
+    assert max(light[6:]) - min(light[6:]) <= 2
+    assert max(hard[7:]) - min(hard[7:]) <= 2
     assert 6 <= light[-1] <= 8 and 11 <= hard[-1] <= 13
 
 
@@ -36,6 +36,13 @@ def test_pressing_shows_within_a_second():
     run(UNLOADED, smoother)
     shown = run([12] * 5, smoother)
     assert shown[2] > 0 and shown[4] >= 8  # something after 0.75 s, most of it after 1.25 s
+
+
+def test_small_change_follows_within_a_second():
+    smoother = ForceSmoother()
+    run([9] * 12, smoother)
+    shown = run([12] * 5, smoother)
+    assert shown[1] > 9 and shown[4] == 12  # moving after two replies (0.5 s), there after five (1.25 s)
 
 
 def test_reset_forgets_everything():

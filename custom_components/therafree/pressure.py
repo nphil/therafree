@@ -5,10 +5,10 @@ The gun reports the force on the head about four times a second, and under a ste
 Shown raw, the meter flickers. The Therabody app hides most of it behind six coarse segments; the card also shows
 the number, so the reading is smoothed here:
 
-1. the median of the last five readings (about 1.25 s) drops single spikes;
+1. the median of the last three readings (about 0.75 s) drops single spikes;
 2. an exponential average of that median settles the rest;
-3. the shown value moves only when the average is a whole pound away from it, so it does not flip between
-   neighbouring values;
+3. the shown value moves only when the average is at least 0.75 lb away from it, so it does not flip between
+   neighbouring values, yet a 2 to 3 lb change shows within about a second;
 4. two zero readings in a row (the head lifted off) show 0 at once, without waiting for the average.
 """
 
@@ -17,9 +17,9 @@ from __future__ import annotations
 from collections import deque
 from statistics import median
 
-WINDOW = 5
-ALPHA = 0.35  # weight of each new median; at four readings a second this settles in about a second
-DEADBAND = 1.0  # pounds the average must move before the shown value follows
+WINDOW = 3
+ALPHA = 0.5  # weight of each new median; at four readings a second this settles in about a second
+DEADBAND = 0.75  # pounds the average must move before the shown value follows
 RELEASE_ZEROS = 2
 
 
