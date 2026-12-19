@@ -1,12 +1,12 @@
 # TheraFree: map for contributors and coding agents
 
-Home Assistant integration (domain `therafree`) and Lovelace card for Therabody Theragun massage guns over Bluetooth LE. Monitoring only; never drives the motor. Public repo `nphil/therafree`, installed through the HA Marketplace as a custom repository.
+Home Assistant integration (domain `therafree`) and Lovelace card for Therabody Theragun massage guns over Bluetooth LE. Monitors the gun and controls its motor (start, stop, speed) while it is connected. Public repo `nphil/therafree`, installed through the HA Marketplace as a custom repository.
 
 ## Layout
 
 | Path | What it is |
 |---|---|
-| `custom_components/therafree/` | The integration: `protocol.py`, `link.py`, `coordinator.py`, `usage.py`, entities, `websocket_api.py`, `config_flow.py`, `strings.json` (= `translations/en.json`) |
+| `custom_components/therafree/` | The integration: `protocol.py`, `link.py`, `coordinator.py`, `usage.py`, entities, `number.py`, `switch.py`, `websocket_api.py`, `config_flow.py`, `strings.json` (= `translations/en.json`) |
 | `custom_components/therafree/brand/` | Eight brand PNGs served by HA; rendered by `tools/render_brand.py`; `icon.svg` is the hand-authored vector |
 | `custom_components/therafree/www/therafree-card.js` | Built card (committed) |
 | `card/` | Card source (Lit + TypeScript + esbuild) |
@@ -28,8 +28,8 @@ npm run dev          # build dev/dist and serve the harness on :8770: /dev/index
 node dev/shots.mjs --cdp <chromium debug url> --out <dir> [--docs]   # screenshots plus overlap, clipping and scroll checks; exits 1 on failure
 ```
 
-- Only the data in `docs/card.md` is used: `therafree/list`, `therafree/subscribe`, entity states and history of the Running entity. Keep it in step with `websocket_api.py`.
-- Everything that runs (subscription, history, clock) is gated by an `IntersectionObserver`; no `position: fixed`, no window listeners, colours only from HA theme variables and `--lu-*` tokens.
+- Only the data and calls in `docs/card.md` are used: `therafree/list`, `therafree/subscribe`, entity states, history of the Running entity, and the `number.set_value` and `switch.turn_on`/`turn_off` services. Keep it in step with `websocket_api.py`.
+- Everything that runs (subscription, history, clock) is gated by an `IntersectionObserver`; no `position: fixed`, no window listeners of its own (the toolkit slider adds pointer listeners only during a drag), colours only from HA theme variables and `--lu-*` tokens.
 - The harness serves reference photos from `THERAFREE_REF`, else `reference-photos/`, else `../therafree-ref`. Never copy them into the repository and never commit a screenshot that contains one (the comparison page shows the photo).
 - Change the card, rebuild the bundle, refresh `docs/images/card-*.webp` with `--docs` if it looks different, and update `docs/card.md` in the same commit.
 
@@ -59,6 +59,6 @@ uv pip install --python /data/home/.cache/therafree-venv/bin/python "pytest-home
 - The gun is off most of the day: that is not an outage; do not make entities unavailable for it (only Charging is).
 - Never keep the gun awake: the five-minute standby disconnect stays.
 - Recorder quiet: no state or attribute that changes on every status reply. Live rpm and force go only through the WebSocket.
-- No motor control, and no vendor code copied. Never commit the reference photos.
+- Control: one request in flight on the link; a control frame never fires without a connected session (entities unavailable, the coordinator refuses and raises a translated `HomeAssistantError`); stop is rpm 0 (the app's pause and stop codes do nothing on the mini). Control errors never end the session. No vendor code copied. Never commit the reference photos.
 - Docs in the same change as behaviour: update README, `docs/` and `CHANGELOG.md`.
-- Unverified: the meaning of the force bytes and of speed levels 2 and 3 (only speed 1 seen live).
+- Unverified: the segment-lighting rule of the card's pressure meter (the app's scale and thresholds are known, how it lights its six bars is my reading); speed control on models other than the mini.

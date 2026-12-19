@@ -1,8 +1,9 @@
 """Runtime state of one gun: link, latest status, usage accounting and listeners.
 
-Push-based (no polling): the link calls in on every status reply. Entity states are written only
-when their value changes; live RPM and force are never entity states, they go to the WebSocket
-subscription only.
+Push-based (no polling): the link calls in on every status reply, four times a second while the motor
+runs. Entity listeners are called only when something an entity shows has changed; live RPM and force
+are never entity states, they go to the WebSocket subscription only. Also the one place that sends
+control commands (``async_set_rpm``).
 """
 
 from __future__ import annotations
@@ -11,10 +12,13 @@ from datetime import datetime, timedelta
 import logging
 from typing import Any
 
+from bleak.exc import BleakError
+
 from homeassistant.components import bluetooth
 from homeassistant.components.bluetooth import MONOTONIC_TIME, BluetoothCallbackMatcher, BluetoothServiceInfoBleak
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.event import async_call_later, async_track_time_change
@@ -27,10 +31,11 @@ from .const import (
     DEFAULT_CHARGE_THRESHOLD,
     DOMAIN,
     MANUFACTURER,
+    force_full_scale_for,
     model_for,
     title_for,
 )
-from .link import QUIET_AFTER_SAFETY, SHUTDOWN_TIMEOUT, TheraLink
+from .link import QUIET_AFTER_SAFETY, SHUTDOWN_TIMEOUT, NotConnected, ReplyTimeout, TheraLink
 from .usage import UsageTracker
 
 _LOGGER = logging.getLogger(__name__)
@@ -68,6 +73,8 @@ class TheraCoordinator:
         self.firmware: str | None = None
         self.last_seen: datetime | None = None
         self.rssi: int | None = None
+        self.last_rpm: int | None = None  # the speed Motor turns on at: last used this session, or restored
+        self._entity_signature: tuple[Any, ...] | None = None
         self._last_adv: float | None = None  # loop.time() of the last advertisement
         self._off_timer: CALLBACK_TYPE | None = None
         self._listeners: dict[int, CALLBACK_TYPE] = {}
@@ -153,6 +160,16 @@ class TheraCoordinator:
         return self.status.setpoint_rpm if self.running and self.status else None
 
     @property
+    def start_rpm(self) -> int:
+        """The speed the motor starts at when switched on from Home Assistant."""
+        return self.last_rpm or protocol.DEFAULT_RPM
+
+    @property
+    def force_full_scale(self) -> int:
+        """Pounds of force that fill the pressure meter (the Therabody app's scale for this model)."""
+        return force_full_scale_for(self.local_name)
+
+    @property
     def charge_threshold(self) -> int:
         return int(self.entry.options.get(CONF_CHARGE_THRESHOLD, DEFAULT_CHARGE_THRESHOLD))
 
@@ -171,6 +188,10 @@ class TheraCoordinator:
         if self.battery is None:
             self.battery = value
             self._notify()  # Needs charge is derived from it
+
+    def restore_last_rpm(self, value: Any) -> None:
+        if self.last_rpm is None and isinstance(value, int) and protocol.MIN_RPM <= value <= protocol.MAX_RPM:
+            self.last_rpm = value
 
     def restore_last_seen(self, value: datetime) -> None:
         if self.last_seen is None:
@@ -228,6 +249,13 @@ class TheraCoordinator:
             "battery": self.battery,
             "charging": status.charging if status else None,
             "last_seen": self.last_seen.isoformat() if self.last_seen else None,
+            # What the card needs to draw the meter and the controls (the same whether or not the gun is connected).
+            "force_full_scale": self.force_full_scale,
+            "rpm_min": protocol.MIN_RPM,
+            "rpm_max": protocol.MAX_RPM,
+            "rpm_step": protocol.RPM_STEP,
+            "rpm_presets": list(protocol.SPEED_SETPOINTS),
+            "last_rpm": self.start_rpm,
         }
 
     # ------------------------------------------------------------------ inputs ---------
@@ -267,6 +295,7 @@ class TheraCoordinator:
     @callback
     def _on_link(self, connected: bool, dropped: bool) -> None:
         self.connected = connected
+        self._entity_signature = None  # the first reply of a new session always reaches the entities
         now = dt_util.now()
         if connected:
             self.last_seen = dt_util.utcnow()
@@ -287,8 +316,25 @@ class TheraCoordinator:
         now_utc = dt_util.utcnow()
         if self.last_seen is None or (now_utc - self.last_seen).total_seconds() >= LAST_SEEN_STEP:
             self.last_seen = now_utc
+        if status.running and protocol.MIN_RPM <= status.setpoint_rpm <= protocol.MAX_RPM:
+            self.last_rpm = status.setpoint_rpm
         self.usage.update(status.running, dt_util.now())
-        self._notify()
+        # Replies come four times a second while running; entities hear about it only when what they show changed.
+        signature = (
+            status.state,
+            status.setpoint_rpm,
+            status.battery,
+            status.charging,
+            self.last_seen,
+            self.used_today_minutes,
+            self.usage.last_session_seconds,
+            self.usage.last_used,
+        )
+        if signature != self._entity_signature:
+            self._entity_signature = signature
+            self._notify()
+        else:
+            self._notify_live()
 
     @callback
     def _on_version(self, version: str) -> None:
@@ -305,6 +351,21 @@ class TheraCoordinator:
     def _on_midnight(self, now: datetime) -> None:
         self.usage.update(self.usage.running, dt_util.as_local(now))
         self._notify()
+
+    async def async_set_rpm(self, rpm: int) -> None:
+        """Set the motor speed; ``0`` stops it. Raises ``HomeAssistantError`` when the gun cannot be reached."""
+        try:
+            await self.link.async_set_rpm(rpm)
+        except NotConnected as err:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="not_connected") from err
+        except ReplyTimeout as err:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="no_reply") from err
+        except (BleakError, OSError) as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="send_failed", translation_placeholders={"error": str(err)}
+            ) from err
+        if rpm:
+            self.last_rpm = rpm
 
     @callback
     def async_release_link(self) -> None:

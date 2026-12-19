@@ -71,3 +71,31 @@ def test_short_status_and_wrong_command():
         protocol.parse_status(short)
     with pytest.raises(protocol.FrameError):
         protocol.parse_version(protocol.decode_reply(STATUS_RUNNING))
+
+
+def test_control_frame_1900_rpm():
+    frame = protocol.encode_control(1900)
+    assert frame == bytes.fromhex("aa7f0209" + "010000000" + "76c" + "000000")
+    assert frame[2:4] == b"\x02\x09" and frame[4:] == bytes.fromhex("01000000076c000000")
+
+
+def test_control_frame_stop_is_rpm_zero():
+    frame = protocol.encode_control(0)
+    assert frame[4:] == bytes.fromhex("010000000000000000")
+    assert frame[1] == (0x02 + 9 + 1) & 0xFF
+
+
+@pytest.mark.parametrize("rpm", [1, 1749, 2401, -50, 70000])
+def test_control_frame_rejects_speeds_the_app_never_sends(rpm):
+    with pytest.raises(ValueError):
+        protocol.encode_control(rpm)
+
+
+@pytest.mark.parametrize(("rpm", "snapped"), [(0, 1750), (1760, 1750), (1775, 1800), (1912, 1900), (2399, 2400), (5000, 2400)])
+def test_snap_rpm(rpm, snapped):
+    assert protocol.snap_rpm(rpm) == snapped
+
+
+def test_ack_frame_has_no_data():
+    ack = protocol.decode_reply(bytes.fromhex("bb020200"))
+    assert ack.cmd == protocol.CMD_CONTROL and ack.data == b""

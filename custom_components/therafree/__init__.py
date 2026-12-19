@@ -1,4 +1,4 @@
-"""TheraFree: local Bluetooth monitoring of Theragun massage guns."""
+"""TheraFree: local Bluetooth control and monitoring of Theragun massage guns."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from .coordinator import TheraConfigEntry, TheraCoordinator
 _LOGGER = logging.getLogger(__name__)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
-PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR]
+PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.NUMBER, Platform.SENSOR, Platform.SWITCH]
 WWW = Path(__file__).parent / "www"
 
 

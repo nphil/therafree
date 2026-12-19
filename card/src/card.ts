@@ -2,6 +2,7 @@
  *  screen. This element only hosts the screen: it hands the settings and Home Assistant's state to the controller, tells it when the card is visible, and draws. */
 import { LitElement, css, html, nothing } from "lit";
 import type { TemplateResult } from "lit";
+import { live } from "lit/directives/live.js";
 import { renderIcon } from "lucent-ha";
 import type { TheraFreeConfig } from "./core/config.ts";
 import { CARD_TYPE, normaliseConfig } from "./core/config.ts";
@@ -9,7 +10,8 @@ import { TheraController } from "./core/controller.ts";
 import { ago, count, duration, minutes } from "./core/format.ts";
 import type { Hass } from "./core/hass.ts";
 import type { DayUse } from "./core/history.ts";
-import type { DeviceView, Pill } from "./core/model.ts";
+import { PRESSURE_SEGMENTS } from "./core/model.ts";
+import type { ControlsView, DeviceView, Pill, Pressure } from "./core/model.ts";
 import { gunStyles, gunSvg } from "./gun/gun.ts";
 import { glyph } from "./ui/glyphs.ts";
 
@@ -76,7 +78,25 @@ export class TheraFreeCard extends LitElement {
       .run-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
       .run b { font-size: 1.375rem; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; }
       .run b small { font-size: .875rem; font-weight: 500; color: var(--lu-ink-2, var(--secondary-text-color)); margin-left: 4px; }
-      .meter { display: flex; flex-direction: column; gap: 6px; }
+      .meter { display: flex; flex-direction: column; gap: 8px; }
+      .meter-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+      .meter-line b { font-size: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+      .meter-line .word { margin-left: auto; font-size: .9375rem; font-weight: 600; }
+      /* Six segments, lit from the left in the colour of the word; no transition, so the meter follows the head's pressure as it happens. */
+      .segs { --seg: var(--tf-accent); display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+      .segs i { display: block; height: 10px; border-radius: 5px; background: var(--lu-track-off, color-mix(in srgb, var(--primary-text-color) 14%, transparent)); }
+      .segs i.on { background: var(--seg); }
+      .segs[data-label="Low"] { --seg: color-mix(in srgb, var(--tf-accent) 70%, var(--lu-ink-2, var(--secondary-text-color))); }
+      .segs[data-label="Optimal"] { --seg: var(--lu-positive, #3a9a5b); }
+      .segs[data-label="High"] { --seg: var(--tf-warm); }
+      .meter-line .word[data-label="Optimal"] { color: var(--lu-positive, #3a9a5b); }
+      .meter-line .word[data-label="High"] { color: var(--tf-warm); }
+      .meter-line .word[data-label="None"], .meter-line .word[data-label="Low"] { color: var(--lu-ink-2, var(--secondary-text-color)); }
+      .ctl { display: flex; flex-direction: column; gap: 12px; padding: 12px var(--lu-space-4, 16px) var(--lu-space-4, 16px); border-radius: var(--lu-radius-tile, 14px); background: var(--lu-tile, color-mix(in srgb, var(--primary-text-color) 5%, transparent)); border: 1px solid var(--lu-edge, var(--divider-color)); min-width: 0; }
+      .ctl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-width: 0; }
+      .ctl-row therafree-lu-segmented { flex: 1 1 11rem; }
+      .ctl-row therafree-lu-button { flex: 1 1 7rem; }
+      .hint { margin: -4px 0 0; }
       .rows { margin: 0; display: flex; flex-direction: column; }
       .row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; min-height: 44px; padding: 10px 0; border-top: 1px solid var(--lu-edge, var(--divider-color)); }
       .row dt { font-size: .9375rem; color: var(--lu-ink-2, var(--secondary-text-color)); }
@@ -126,6 +146,8 @@ export class TheraFreeCard extends LitElement {
   constructor() {
     super();
     this._tick = 0;
+    // A refused command is shown by Home Assistant's own toast, so it looks like every other message on the dashboard.
+    this.controller.onError = (message) => this.dispatchEvent(new CustomEvent("hass-notification", { bubbles: true, composed: true, detail: { message, duration: 6000 } }));
   }
 
   setConfig(config: Partial<TheraFreeConfig>): void {
@@ -210,6 +232,7 @@ export class TheraFreeCard extends LitElement {
     return html`<div class="facts">
       ${this.battery(view, now)}
       ${view.phase === "running" ? this.running(view) : nothing}
+      ${view.controls ? this.controls(view.controls) : view.phase === "off" ? html`<p class="quiet hint">Switch the gun on to control it</p>` : nothing}
       <dl class="rows">
         ${this.row("Today", view.usedToday === undefined ? undefined : minutes(view.usedToday))}
         ${this.row("Last session", view.lastSession === undefined ? undefined : duration(view.lastSession))}
@@ -236,7 +259,34 @@ export class TheraFreeCard extends LitElement {
   private running(view: DeviceView): TemplateResult {
     return html`<div class="run">
       <div class="run-line"><span class="quiet">Percussions</span><b>${view.percussions === undefined ? "Not reported" : html`${count(view.percussions)}<small>per min</small>`}</b></div>
-      ${view.pressure === undefined ? nothing : html`<div class="meter"><span class="quiet">Pressure</span><div class="bar" role="meter" aria-label="Pressure" aria-valuemin="0" aria-valuemax="100" aria-valuenow=${Math.round(view.pressure * 100)}><i style="width:${Math.round(view.pressure * 100)}%"></i></div></div>`}
+      ${view.pressure === undefined ? nothing : this.pressure(view.pressure)}
+    </div>`;
+  }
+
+  private pressure(p: Pressure): TemplateResult {
+    const text = `${p.pounds} lb`;
+    return html`<div class="meter">
+      <div class="meter-line"><span class="quiet">Pressure</span><b>${text}</b><span class="word" data-label=${p.label}>${p.label}</span></div>
+      <div class="segs" data-label=${p.label} role="meter" aria-label="Pressure" aria-valuemin="0" aria-valuemax="100" aria-valuenow=${Math.round(p.percent)} aria-valuetext="${text}, ${p.label}">
+        ${Array.from({ length: PRESSURE_SEGMENTS }, (_, i) => html`<i class=${i < p.lit ? "on" : ""}></i>`)}
+      </div>
+    </div>`;
+  }
+
+  /** The slider sends when the finger lifts (`lu-change`), never while it moves; the presets and Start or Stop send at once. */
+  private controls(c: ControlsView): TemplateResult {
+    const controller = this.controller;
+    const options = c.presets.map((rpm, i) => ({ value: String(rpm), label: String(i + 1), count: rpm }));
+    return html`<div class="ctl">
+      <therafree-lu-slider label="Speed" unit="rpm" min=${c.min} max=${c.max} step=${c.step} .value=${live(c.rpm)}
+        @lu-change=${(e: CustomEvent<{ value: number }>) => void controller.setSpeed(e.detail.value)}></therafree-lu-slider>
+      <div class="ctl-row">
+        <therafree-lu-segmented label="Speed preset" .options=${options} .value=${live(c.preset === undefined ? "" : String(c.presets[c.preset - 1]))}
+          @lu-change=${(e: CustomEvent<{ value: string }>) => void controller.setSpeed(Number(e.detail.value))}></therafree-lu-segmented>
+        ${c.running
+          ? html`<therafree-lu-button kind="secondary" icon="mdi:stop" label="Stop" @click=${() => void controller.stop()}></therafree-lu-button>`
+          : html`<therafree-lu-button kind="primary" icon="mdi:play" label="Start" @click=${() => void controller.start()}></therafree-lu-button>`}
+      </div>
     </div>`;
   }
 

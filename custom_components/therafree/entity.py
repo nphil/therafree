@@ -1,4 +1,4 @@
-"""Base entity: device info and coordinator listener."""
+"""Base entities: device info and coordinator listener."""
 
 from __future__ import annotations
 
@@ -31,3 +31,11 @@ class TheraEntity(Entity):
     @callback
     def _handle_update(self) -> None:
         self.async_write_ha_state()
+
+
+class TheraControlEntity(TheraEntity):
+    """A control: only available while the gun is connected, and never actuates by becoming (un)available."""
+
+    @property
+    def available(self) -> bool:
+        return self.coordinator.connected

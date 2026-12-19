@@ -27,7 +27,11 @@ KEYS = {
     "running": "binary_sensor",
     "charging": "binary_sensor",
     "needs_charge": "binary_sensor",
+    "set_speed": "number",
+    "motor": "switch",
 }
+#: Where the entity id differs from the key: the number is called "Speed", like the level sensor.
+OBJECT_IDS = {"set_speed": "speed"}
 
 
 async def test_entities_and_ids(hass, entry, connector):
@@ -35,7 +39,7 @@ async def test_entities_and_ids(hass, entry, connector):
     registry = er.async_get(hass)
     for key, domain in KEYS.items():
         entity_id = registry.async_get_entity_id(domain, DOMAIN, f"{ADDRESS}_{key}")
-        assert entity_id == f"{domain}.theragun_mini_{key}"
+        assert entity_id == f"{domain}.theragun_mini_{OBJECT_IDS.get(key, key)}"
     assert registry.async_get("sensor.theragun_mini_signal").disabled_by is not None
     assert state_of(hass, "switched_on", "binary_sensor") == "off"
     assert state_of(hass, "battery") == "unknown"
@@ -109,7 +113,7 @@ async def test_websocket_list_and_subscribe(hass, entry, connector, hass_ws_clie
     (item,) = msg["result"]
     assert item["entry_id"] == entry.entry_id and item["address"] == ADDRESS
     assert item["title"] == "Theragun mini" and item["model"] == "Theragun mini (2nd gen)"
-    assert item["entity_ids"] == {key: f"{domain}.theragun_mini_{key}" for key, domain in KEYS.items()}
+    assert item["entity_ids"] == {key: f"{domain}.theragun_mini_{OBJECT_IDS.get(key, key)}" for key, domain in KEYS.items()}
 
     await client.send_json({"id": 2, "type": "therafree/subscribe", "entry_id": entry.entry_id})
     assert (await client.receive_json())["success"]
@@ -131,6 +135,12 @@ async def test_websocket_list_and_subscribe(hass, entry, connector, hass_ws_clie
         "battery": 43,
         "charging": False,
         "last_seen": event["last_seen"],
+        "force_full_scale": 25,
+        "rpm_min": 1750,
+        "rpm_max": 2400,
+        "rpm_step": 50,
+        "rpm_presets": [1750, 2100, 2400],
+        "last_rpm": 1750,
     }
     assert event["last_seen"]
     await client.send_json({"id": 3, "type": "unsubscribe_events", "subscription": 2})

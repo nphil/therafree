@@ -13,6 +13,7 @@ CHAR_WRITE = "0000ffe2-0000-1000-8000-00805f9b34fb"  # write without response: c
 
 REQUEST_HEADER = 0xAA
 REPLY_HEADER = 0xBB
+CMD_CONTROL = 0x02
 CMD_STATUS = 0x10
 CMD_VERSION = 0x20
 
@@ -24,6 +25,12 @@ RUNNING_STATES = frozenset({1, 4})
 
 #: Published motor speeds of the Theragun mini (2nd gen): speed level 1, 2, 3.
 SPEED_SETPOINTS = (1750, 2100, 2400)
+
+#: The speeds the Therabody app offers for the mini ("Mini+"): 1750 to 2400 rpm in steps of 50. 0 stops the motor.
+MIN_RPM = 1750
+MAX_RPM = 2400
+RPM_STEP = 50
+DEFAULT_RPM = MIN_RPM
 
 
 class FrameError(ValueError):
@@ -90,6 +97,23 @@ def decode_reply(raw: bytes) -> Frame:
     if raw[1] != checksum(raw[2], data):
         raise FrameError("bad checksum")
     return Frame(cmd=raw[2], data=data, raw=raw[: 4 + length])
+
+
+def encode_control(rpm: int) -> bytes:
+    """Build the control frame that sets the motor to ``rpm`` (0 stops it).
+
+    ``AA <cs> 02 09 01 00 00 00 <rpm hi> <rpm lo> 00 00 00``: data[0] = 1 (motor), data[1] = 0 (absolute rpm).
+    """
+    if rpm != 0 and not MIN_RPM <= rpm <= MAX_RPM:
+        raise ValueError(f"rpm must be 0 or between {MIN_RPM} and {MAX_RPM}")
+    data = bytes((1, 0, 0, 0, rpm >> 8, rpm & 0xFF, 0, 0, 0))
+    return encode_request(CMD_CONTROL, data)
+
+
+def snap_rpm(rpm: float) -> int:
+    """The nearest speed the app offers (a multiple of the step, within the range)."""
+    stepped = round(rpm / RPM_STEP) * RPM_STEP
+    return min(MAX_RPM, max(MIN_RPM, stepped))
 
 
 def speed_level(setpoint_rpm: int) -> int | None:

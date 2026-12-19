@@ -1,7 +1,7 @@
 /** The dev page: the real card in a mini Home Assistant (a fake hass that speaks TheraFree's contract, four emulated themes, the toolkit's stand-ins).
  *  Query: `state` (nodevice|neverseen|unavailable|off|idle|running1|running2|running3|charging|low), `theme` (flat-light|flat-dark|glass-light|glass-dark),
  *  `width` (pixels, or `full`), `chrome=0` (hide the controls), `text` (text size in percent, 100 to 200), `history=0` (hide the 7-day strip),
- *  `image=1` (use a sample picture), `editor=1` (show the editor instead of the card), `reduce=1` (nothing to do: the browser's own motion setting applies).
+ *  `fail=1` (the first speed command is refused, to see the toast and the take-back), `image=1` (use a sample picture), `editor=1` (show the editor instead of the card), `reduce=1` (nothing to do: the browser's own motion setting applies).
  *  `window.__tf` gives screenshot scripts the layout checks. */
 import "../src/main.ts";
 import type { TheraFreeCard } from "../src/card.ts";
@@ -34,6 +34,25 @@ frame.style.width = width === "full" ? "100%" : `${Number(width) || 390}px`;
 
 const hass = new FakeHass();
 hass.setScenario(state);
+// About what a Bluetooth proxy takes: the gun acknowledges a command, then its next status reply shows it.
+hass.serviceDelay = 180;
+hass.statusDelay = 220;
+if (params.get("fail") === "1") hass.failWith = "The Theragun did not answer. Check that it is switched on and in range.";
+
+// Home Assistant shows `hass-notification` as a toast at the bottom of the screen; this is the same thing, plainly.
+const toast = document.createElement("div");
+toast.id = "toast";
+toast.setAttribute("role", "status");
+toast.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:min(90vw,420px);padding:12px 16px;border-radius:8px;background:#323232;color:#fff;font:14px/1.4 system-ui;display:none";
+document.body.append(toast);
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+document.addEventListener("hass-notification", (event) => {
+  const { message, duration } = (event as CustomEvent<{ message: string; duration?: number }>).detail;
+  toast.textContent = message;
+  toast.style.display = "block";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.style.display = "none"; }, duration ?? 4000);
+});
 
 /** A small neutral picture for the `image=1` case: a rounded grey block with a dot, drawn once. */
 function samplePicture(): string {

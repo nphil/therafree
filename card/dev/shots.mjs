@@ -3,7 +3,7 @@
  *  node dev/shots.mjs [--cdp http://127.0.0.1:9222] [--out DIR] [--docs]
  *
  *  Needs the dev server running (`npm run dev`) and a Chromium with remote debugging (THERAFREE_CDP, default http://127.0.0.1:9222).
- *  Shoots 390 and 1100 px wide x flat-dark, flat-light, glass-dark x running speed 2, off with a last-known battery, charging and low battery,
+ *  Shoots 390 and 1100 px wide x flat-dark, flat-light, glass-dark x running speed 2 (pressure meter and speed controls), switched on and idle (Start), off with a last-known battery, charging and low battery,
  *  then checks every one for overlapping or clipped text, and checks 320 px (no horizontal scroll) and 200 % text size (it reflows without overlap).
  *  `--docs` also writes the small pictures kept in docs/images/card-*.webp. Exits 1 when a check fails. */
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -24,7 +24,7 @@ mkdirSync(out, { recursive: true });
 
 const THEMES = ["flat-dark", "flat-light", "glass-dark"];
 const WIDTHS = [390, 1100];
-const SCENES = [["running2", "running"], ["off", "off"], ["charging", "charging"], ["low", "low"]];
+const SCENES = [["running2", "running"], ["idle", "idle"], ["off", "off"], ["charging", "charging"], ["low", "low"]];
 
 async function connect() {
   const res = await fetch(`${cdp}/json/new?about:blank`, { method: "PUT" });
@@ -72,7 +72,7 @@ try {
     const keep = (state === "running2" && theme === "glass-dark" && width === 390) || (state === "running2" && theme === "flat-dark" && width === 1100) || (state === "off" && theme === "flat-light" && width === 1100) || (state === "charging" && theme === "flat-dark" && width === 390) || (state === "low" && theme === "flat-light" && width === 390);
     await shoot({ state, theme, width, name: `${label}-${theme}-${width}`, doc: docs && keep ? `card-${label}-${theme}-${width}` : undefined });
   }
-  for (const state of ["running2", "low", "neverseen", "unavailable", "nodevice"]) {
+  for (const state of ["running2", "idle", "low", "neverseen", "unavailable", "nodevice"]) {
     await shoot({ state, theme: "flat-dark", width: 320, name: `${state}-flat-dark-320` });
     await shoot({ state, theme: "flat-light", width: 390, text: 200, name: `${state}-flat-light-390-text200` });
     await shoot({ state, theme: "glass-dark", width: 320, text: 200, name: `${state}-glass-dark-320-text200` });

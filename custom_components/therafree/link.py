@@ -4,7 +4,10 @@ A Theragun advertises only while it is on and goes silent a few minutes after th
 nothing here keeps a link open for its own sake. An advertisement while not connected (and not
 latched for shutdown, and outside a backoff) starts one session in a background task:
 
-connect (bounded) -> notify on FFE1 -> version once -> status every 2 s running / 10 s standby.
+connect (bounded) -> notify on FFE1 -> version once -> status every 0.25 s running / 3 s standby.
+
+Exactly one request is in flight at a time: status polls and control frames take the same lock, so a slow
+proxy never builds a queue and a control frame never overlaps a poll.
 
 The session ends when the device drops the link (it went to sleep), on ``release``, on shutdown, after
 too many unanswered requests, or by the safety rule: five minutes of continuous standby disconnects
@@ -36,7 +39,7 @@ CONNECT_TIMEOUT = 10.0  # one connect (with its retries) may not take longer
 STEP_TIMEOUT = 10.0  # start_notify
 REPLY_TIMEOUT = 3.0
 BACKOFF = (30.0, 60.0, 120.0)  # after failed connects; the last value is the cap
-POLL_RUNNING = 2.0
+POLL_RUNNING = 0.25  # live rpm and force for the card; the gun answers in about 0.2 s through a proxy
 POLL_STANDBY = 3.0  # short: the gun is on for minutes at a time, and a press should show quickly
 STANDBY_LIMIT = 300.0  # continuous standby that triggers the safety disconnect
 QUIET_AFTER_SAFETY = 120.0  # also the default quiet time of release_link
@@ -84,7 +87,9 @@ class TheraLink:
         self._stopped = False
         self._not_before = 0.0
         self._task: asyncio.Task[None] | None = None
-        self._wake = asyncio.Event()
+        self._wake = asyncio.Event()  # the session must end
+        self._nudge = asyncio.Event()  # the poll loop should not sleep any longer (the session ending, or a control frame done)
+        self._io = asyncio.Lock()  # one request in flight
         self._dropped = False
         self._pending: tuple[int, asyncio.Future[protocol.Frame]] | None = None
         self._client: BleakClient | None = None
@@ -110,18 +115,48 @@ class TheraLink:
         if time.monotonic() < self._not_before:
             return
         self._wake = asyncio.Event()
+        self._nudge = asyncio.Event()
         self._dropped = False
         self._task = self._spawn(self._run(), f"therafree link {self.address}")
 
     def release(self, quiet: float = QUIET_AFTER_SAFETY) -> None:
         """Disconnect now and stay away for ``quiet`` seconds."""
         self._not_before = max(self._not_before, time.monotonic() + quiet)
+        self._end_session()
+
+    def _end_session(self) -> None:
+        """Ask the session to end now; a request waiting for its reply (a control frame) fails at once."""
         self._wake.set()
+        self._nudge.set()
+        pending = self._pending
+        if pending is not None and not pending[1].done():
+            pending[1].set_exception(NotConnected("the link is closing"))
+
+    async def async_set_rpm(self, rpm: int) -> None:
+        """Send a control frame (0 stops the motor) and wait for the gun's acknowledgement.
+
+        Waits its turn behind a status request, never overlaps one, and asks for a status read right after the
+        acknowledgement. Raises ``NotConnected`` when there is no live session (or the link is stopping),
+        ``ReplyTimeout`` when the gun does not acknowledge, ``BleakError`` when the write fails.
+        """
+        data = protocol.encode_control(rpm)[4:]
+        self._check_usable()
+        client = self._client
+        async with self._io:
+            if client is not self._client:
+                raise NotConnected("the link changed while the command waited")
+            self._check_usable()
+            await self._request(client, protocol.CMD_CONTROL, data)
+        self._nudge.set()
+
+    def _check_usable(self) -> None:
+        if not self.connected or self._client is None or self._wake.is_set() or self._stopped or self._is_latched():
+            raise NotConnected("the gun is not connected")
 
     async def async_stop(self, timeout: float = SHUTDOWN_TIMEOUT) -> None:
         """Release the link for good (unload or shutdown); bounded, never raises."""
         self._stopped = True
-        self._wake.set()
+        self._end_session()
         task = self._task
         if task is None or task.done():
             return
@@ -165,6 +200,8 @@ class TheraLink:
             await self._poll(client)
         except asyncio.CancelledError:
             raise
+        except NotConnected:
+            pass  # the session was ended (the gun hung up, release, shutdown) while a request waited for its reply
         except (BleakError, ReplyTimeout, TimeoutError, OSError) as err:
             if not self._dropped:
                 self._fail(err)
@@ -192,7 +229,7 @@ class TheraLink:
 
         def disconnected(_client: BleakClient) -> None:
             self._dropped = True
-            self._wake.set()
+            self._end_session()
 
         async with asyncio.timeout(CONNECT_TIMEOUT):
             client = await establish_connection(
@@ -206,17 +243,20 @@ class TheraLink:
         return client
 
     async def _poll(self, client: BleakClient) -> None:
-        async with asyncio.timeout(STEP_TIMEOUT):
-            await client.start_notify(protocol.CHAR_NOTIFY, self._on_notify)
-        try:
-            await self._request(client, protocol.CMD_VERSION)
-        except ReplyTimeout:
-            _LOGGER.debug("No version reply from %s", self.name)
+        async with self._io:
+            async with asyncio.timeout(STEP_TIMEOUT):
+                await client.start_notify(protocol.CHAR_NOTIFY, self._on_notify)
+            try:
+                await self._request(client, protocol.CMD_VERSION)
+            except ReplyTimeout:
+                _LOGGER.debug("No version reply from %s", self.name)
         standby_since = time.monotonic()
         missed = 0
         while not (self._wake.is_set() or self._stopped or self._is_latched()):
+            started = time.monotonic()
             try:
-                frame = await self._request(client, protocol.CMD_STATUS)
+                async with self._io:
+                    frame = await self._request(client, protocol.CMD_STATUS)
             except ReplyTimeout:
                 missed += 1
                 if missed >= MAX_MISSED_REPLIES:
@@ -231,14 +271,18 @@ class TheraLink:
                 _LOGGER.info("%s stayed in standby for %.0f s; releasing the link", self.name, STANDBY_LIMIT)
                 self._not_before = now + QUIET_AFTER_SAFETY
                 return
+            # A period, not a gap: a reply that took 0.2 s leaves 0.05 s of a 0.25 s poll. Never more than one request out.
+            period = POLL_RUNNING if status.running else POLL_STANDBY
             with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(self._wake.wait(), POLL_RUNNING if status.running else POLL_STANDBY)
+                await asyncio.wait_for(self._nudge.wait(), max(period - (time.monotonic() - started), 0.0))
+            self._nudge.clear()
 
-    async def _request(self, client: BleakClient, cmd: int) -> protocol.Frame:
+    async def _request(self, client: BleakClient, cmd: int, data: bytes = b"") -> protocol.Frame:
+        """One request and its reply. The caller holds ``self._io``."""
         future: asyncio.Future[protocol.Frame] = asyncio.get_running_loop().create_future()
         self._pending = (cmd, future)
         try:
-            await client.write_gatt_char(protocol.CHAR_WRITE, protocol.encode_request(cmd), response=False)
+            await client.write_gatt_char(protocol.CHAR_WRITE, protocol.encode_request(cmd, data), response=False)
             async with asyncio.timeout(REPLY_TIMEOUT):
                 return await future
         except TimeoutError as err:

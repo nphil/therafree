@@ -11,7 +11,7 @@
       },
       "bluetooth_confirm": {
         "title": "Add {name}",
-        "description": "Add {name} to Home Assistant? TheraFree only watches it while it is switched on."
+        "description": "Add {name} to Home Assistant? TheraFree connects to it while it is switched on."
       }
     },
     "abort": {
@@ -49,7 +49,18 @@
       "running": { "name": "Running" },
       "charging": { "name": "Charging" },
       "needs_charge": { "name": "Needs charge" }
+    },
+    "number": {
+      "set_speed": { "name": "Speed" }
+    },
+    "switch": {
+      "motor": { "name": "Motor" }
     }
+  },
+  "exceptions": {
+    "not_connected": { "message": "The Theragun is not connected. Switch it on and try again." },
+    "no_reply": { "message": "The Theragun did not answer. Try again." },
+    "send_failed": { "message": "Could not send the command to the Theragun: {error}" }
   },
   "services": {
     "release_link": {

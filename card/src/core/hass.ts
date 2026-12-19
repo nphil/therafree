@@ -26,6 +26,8 @@ export interface Hass {
   connection?: HassConnection;
   language?: string;
   callWS<T = unknown>(message: { type: string; [key: string]: unknown }): Promise<T>;
+  /** Home Assistant's own service call; it rejects with the integration's error (its translated message). */
+  callService(domain: string, service: string, data?: Record<string, unknown>, target?: { entity_id: string | string[] }): Promise<unknown>;
 }
 
 /** The states Home Assistant gives an entity that has no value. */

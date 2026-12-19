@@ -4,7 +4,7 @@
 
 Your Theragun in Home Assistant, over Bluetooth, with no cloud and no Therabody account.
 
-TheraFree shows the battery, whether the gun is on and running, its speed, how long your last session was and how long you used it today. It never starts, stops or changes the motor: it only watches. Nothing leaves your home.
+TheraFree shows the battery, whether the gun is on and running, its speed and pressure, how long your last session was and how long you used it today. It can also start and stop the motor and set its speed, from the dashboard card or from automations, whenever the gun is on. Nothing leaves your home.
 
 > Not affiliated with, endorsed by or supported by Therabody. Theragun is a trademark of its owner.
 
@@ -37,13 +37,17 @@ Entity ids look like `sensor.theragun_mini_battery` (the device name comes from 
 | Running | On while the motor runs |
 | Speed | Level 1 to 3 while running |
 | Percussions | Motor setpoint in rpm while running |
+| Speed (number) | Sets the motor speed, 1750 to 2400 rpm in steps of 50. Setting a speed while the motor is stopped starts it. Only available while the gun is connected |
+| Motor (switch) | On while the motor runs. Turning it on starts the motor at the speed you last used (1750 rpm the first time); turning it off stops it. Only available while the gun is connected |
 | Last used | When you last used it |
 | Last session | Length of the last session in seconds |
 | Used today | Minutes of running today, starts again at midnight |
 | Needs charge | On when the last known battery is under your level (default 20 %) |
 | Last seen, Signal | Diagnostics; Signal is off until you enable it |
 
-A pause shorter than 30 seconds does not split a session. The Percussions value is the speed the gun is set to, the live motor speed and pressure are shown on the card only and are not stored.
+The Speed sensor (level 1 to 3) and the Speed number (rpm) share a name; the number's entity id is `number.theragun_mini_speed` and the sensor's is `sensor.theragun_mini_speed`.
+
+The controls are unavailable while the gun is off or not connected, and never act then: a script or automation that calls them gets an error that says why. A pause shorter than 30 seconds does not split a session. The Percussions value is the speed the gun is set to; the live motor speed and the pressure are shown on the card only and are not stored.
 
 Action: `therafree.release_link` disconnects now and leaves the gun alone for two minutes.
 
@@ -68,7 +72,7 @@ Everything below is optional.
 | `image_fit` | `contain` | `contain` shows the whole picture, `cover` fills the frame |
 | `show_history` | `true` | The 7-day strip; `false` hides it |
 
-It shows a drawn gun that follows the real one (off, on, running at speed 1 to 3, charging, low battery), the battery with the time it was last seen, a live percussions and pressure readout while running, today and last session, and the last seven days. It follows your theme, dark or light, and works from 320 px wide. More in [docs/card.md](docs/card.md).
+It shows a drawn gun that follows the real one (off, on, running at speed 1 to 3, charging, low battery), the battery with the time it was last seen, a live percussions readout and a pressure meter (in pounds, six segments, None, Low, Optimal or High, like the Therabody app) while running, a speed slider, three speed buttons and Start or Stop while the gun is connected, today and last session, and the last seven days. It follows your theme, dark or light, and works from 320 px wide. More in [docs/card.md](docs/card.md).
 
 ## Good to know
 
@@ -76,7 +80,8 @@ It shows a drawn gun that follows the real one (off, on, running at speed 1 to 3
 - **Weak signal:** the gun's radio is small. If it connects slowly or not at all, put a Bluetooth proxy within a few metres of where you use it; a distance of 5 m through walls can be too far. TheraFree tries for 10 seconds at a time and then waits 30, 60, then 120 seconds before the next try.
 - **It will not keep the gun awake.** After five minutes in standby with the motor stopped the link is released, and TheraFree ignores the gun for two minutes.
 - One Bluetooth connection at a time: while Home Assistant is connected, the Therabody phone app cannot connect.
-- The meaning of the pressure value (force) is not fully verified.
+- **Speed control is tested on the Theragun mini (2nd gen) only.** The same speed range (1750 to 2400 rpm) is offered for every model; the bigger guns are untested.
+- The pressure meter uses the Therabody app's scale for the model (25 lb full scale for the mini, 60 lb for a model the app does not list), and the word (Low, Optimal, High) follows the app's thresholds.
 
 ## Privacy
 

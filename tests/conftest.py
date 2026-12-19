@@ -75,19 +75,37 @@ def make_service_info(
     )
 
 
+ACK = bytes.fromhex("bb020200")
+
+
 class FakeGun:
-    """The client a connect returns: answers 0x10 and 0x20 from a script."""
+    """The client a connect returns: answers 0x10 and 0x20 from a script, and acknowledges 0x02 control frames."""
 
     def __init__(self) -> None:
         self.state = 1
         self.setpoint = 1750
         self.battery = 43
         self.charging = False
+        self.live = 1735
+        self.force = 0
+        self.vary = False  # live rpm and force change on every status reply
+        self.reply_delay = 0.0  # a slow proxy
         self.answer = True
+        self.ack = True
+        self.controls: list[bytes] = []  # every control frame written, whole
+        self.in_flight = 0
+        self.max_in_flight = 0
+        self.status_writes = 0
         self.handler = None
         self.disconnected_callback = None
         self.disconnects = 0
         self.requests: list[int] = []
+        self.timers: list[asyncio.TimerHandle] = []
+
+    def cancel_timers(self) -> None:
+        """Drop replies still on their way (a test that ends with a slow reply in flight)."""
+        for timer in self.timers:
+            timer.cancel()
 
     async def start_notify(self, _char, handler) -> None:
         self.handler = handler
@@ -95,15 +113,34 @@ class FakeGun:
     async def write_gatt_char(self, _char, data, response=False) -> None:
         cmd = data[2]
         self.requests.append(cmd)
+        self.in_flight += 1
+        self.max_in_flight = max(self.max_in_flight, self.in_flight)
         if not self.answer:
             return
         if cmd == 0x10:
-            frame = status_frame(self.state, setpoint=self.setpoint, battery=self.battery, charging=self.charging)
+            self.status_writes += 1
+            if self.vary:
+                self.live += 1
+                self.force = (self.force + 1) % 20
+            frame = status_frame(
+                self.state, setpoint=self.setpoint, live=self.live, force=self.force, battery=self.battery, charging=self.charging
+            )
         elif cmd == 0x20:
             frame = VERSION
+        elif cmd == 0x02:
+            self.controls.append(bytes(data))
+            if not self.ack:
+                return
+            rpm = (data[8] << 8) | data[9]
+            self.state, self.setpoint = (1, rpm) if rpm else (0, 0)
+            frame = ACK
         else:
             return
-        asyncio.get_running_loop().call_soon(self.handler, None, bytearray(frame))
+        self.timers.append(asyncio.get_running_loop().call_later(self.reply_delay, self._reply, bytearray(frame)))
+
+    def _reply(self, frame: bytearray) -> None:
+        self.in_flight -= 1
+        self.handler(None, frame)
 
     async def disconnect(self) -> None:
         self.disconnects += 1
@@ -168,6 +205,8 @@ def connector():
         patch.object(link_module.bluetooth, "async_ble_device_from_address", return_value=device),
     ):
         yield c
+    for gun in (c.gun, *c.clients):
+        gun.cancel_timers()
 
 
 @pytest.fixture

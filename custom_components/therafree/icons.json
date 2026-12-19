@@ -11,6 +11,12 @@
     "binary_sensor": {
       "switched_on": { "default": "mdi:power", "state": { "off": "mdi:power-off" } },
       "running": { "default": "mdi:vibrate", "state": { "off": "mdi:vibrate-off" } }
+    },
+    "number": {
+      "set_speed": { "default": "mdi:speedometer-medium" }
+    },
+    "switch": {
+      "motor": { "default": "mdi:vibrate", "state": { "off": "mdi:vibrate-off" } }
     }
   },
   "services": {
