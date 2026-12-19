@@ -34,6 +34,7 @@ advertisement ──► TheraCoordinator ──► TheraLink (one background tas
 - One request is in flight at a time: status polls and control commands take the same lock, so a command waits for the poll in progress and the next poll is brought forward right after a command (the card sees the result at once).
 - The gun hanging up means it went to sleep: Switched on and Running turn off at once. A later advertisement switches it on again.
 - Home Assistant replays the last cached advertisement when the integration registers its callback (start-up, reload). An advertisement older than 60 s is ignored, so a restart never shows a sleeping gun as switched on or tries to connect to it.
+- Home Assistant calls an advertisement callback only when the advertisement's content changes, and the gun's content never changes. So a gun switched back on while Home Assistant still remembers its last advertisement (a few minutes) produces no callback. The coordinator therefore also looks at Home Assistant's latest advertisement for the gun every 2 s and treats one it has not handled yet, no older than 10 s, as a new advertisement. This keeps Switched on true while the gun advertises and reconnects it after it was switched off and on again.
 - Availability is not tied to the link: only Charging is unavailable while not connected.
 
 ## Motor control

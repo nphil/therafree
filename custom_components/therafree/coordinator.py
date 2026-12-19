@@ -21,7 +21,7 @@ from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
-from homeassistant.helpers.event import async_call_later, async_track_time_change
+from homeassistant.helpers.event import async_call_later, async_track_time_change, async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from . import protocol, shutdown
@@ -43,6 +43,11 @@ _LOGGER = logging.getLogger(__name__)
 SWITCHED_ON_WINDOW = 60.0  # an advertisement this recent means the gun is on
 LAST_SEEN_STEP = 60.0  # publish "last seen" at most this often
 SIGNAL_STEP = 5  # publish signal changes of at least this many dBm
+# Home Assistant calls an advertisement callback only when the advertisement's content changes. The gun's never
+# does, so a gun switched back on while Home Assistant still remembers its last advertisement produces no callback
+# at all. Its history is updated for every advertisement, so it is looked at this often instead.
+ADV_CHECK = 2.0
+ADV_FRESH = 10.0  # an advertisement from the history this recent means the gun is advertising now
 
 type TheraConfigEntry = ConfigEntry[TheraCoordinator]
 
@@ -76,6 +81,7 @@ class TheraCoordinator:
         self.last_rpm: int | None = None  # the speed Motor turns on at: last used this session, or restored
         self._entity_signature: tuple[Any, ...] | None = None
         self._last_adv: float | None = None  # loop.time() of the last advertisement
+        self._last_adv_info_time: float | None = None  # ``time`` of the last advertisement handled
         self._off_timer: CALLBACK_TYPE | None = None
         self._listeners: dict[int, CALLBACK_TYPE] = {}
         self._live_listeners: dict[int, CALLBACK_TYPE] = {}
@@ -96,6 +102,11 @@ class TheraCoordinator:
         )
         self._unsubs.append(
             async_track_time_change(self.hass, self._on_midnight, hour=0, minute=0, second=0)
+        )
+        self._unsubs.append(
+            async_track_time_interval(
+                self.hass, self._on_adv_check, timedelta(seconds=ADV_CHECK), name="therafree advertisement check"
+            )
         )
         if bluetooth.async_address_present(self.hass, self.address, connectable=True):
             info = bluetooth.async_last_service_info(self.hass, self.address, connectable=True)
@@ -266,6 +277,7 @@ class TheraCoordinator:
         age = max(MONOTONIC_TIME() - info.time, 0.0)
         if age > SWITCHED_ON_WINDOW:
             return
+        self._last_adv_info_time = info.time
         changed = not self.switched_on
         self._last_adv = self.hass.loop.time() - age
         self._arm_off_timer()
@@ -279,6 +291,14 @@ class TheraCoordinator:
         if changed:
             self._notify()
         self.link.on_advertisement(info.device)
+
+    @callback
+    def _on_adv_check(self, _now: datetime) -> None:
+        """Pick up advertisements Home Assistant did not call back for (unchanged content)."""
+        info = bluetooth.async_last_service_info(self.hass, self.address, connectable=True)
+        if info is None or info.time == self._last_adv_info_time or MONOTONIC_TIME() - info.time > ADV_FRESH:
+            return
+        self._on_advertisement(info, None)
 
     @callback
     def _arm_off_timer(self) -> None:

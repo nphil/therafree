@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- **Fix: switching the gun off and on again was not noticed.** Home Assistant only reports an advertisement whose content changed, and the gun's never changes, so a gun switched back on within a few minutes stayed "off" and was never connected (no live data, no controls on the card). TheraFree now also checks Home Assistant's latest advertisement for the gun every 2 s.
+
 ## 0.2.0
 
 - **Control the motor.** New `Speed` number (1750 to 2400 rpm in steps of 50) and `Motor` switch. A speed set while the motor is stopped starts it; turning the switch on starts it at the speed you last used (1750 rpm the first time, remembered across restarts); off stops it. Both are available only while the gun is connected and never do anything otherwise: a call gets a clear error instead.

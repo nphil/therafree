@@ -1,16 +1,21 @@
 """Link policy against the real coordinator: backoff, standby safety, drops, release, shutdown latch."""
 
 import asyncio
+from datetime import timedelta
 import time
+from unittest.mock import patch
 
 from bleak.exc import BleakError
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.therafree import shutdown
 from custom_components.therafree.const import DOMAIN
+from custom_components.therafree.coordinator import ADV_CHECK
 
 from .conftest import ADDRESS, PRODUCTION, make_service_info, setup_entry, wait_until
 
@@ -145,6 +150,28 @@ async def test_device_drop_switches_everything_off(hass, entry, connector):
     advert(coordinator)  # switched on again
     await wait_until(lambda: coordinator.connected)
     assert connector.calls == 2
+
+
+async def test_switched_on_again_without_a_callback(hass, entry, connector):
+    """Home Assistant does not call back for an advertisement with unchanged content: the history check must
+    reconnect a gun switched back on after it hung up, and must ignore the old advertisement that is still there."""
+    coordinator = await setup_entry(hass, entry)
+    first = make_service_info()
+    coordinator._on_advertisement(first, None)
+    await wait_until(lambda: coordinator.running)
+    connector.gun.drop()
+    await wait_until(lambda: not coordinator.connected)
+    latest = first
+    with patch(
+        "custom_components.therafree.coordinator.bluetooth.async_last_service_info", side_effect=lambda *_a, **_k: latest
+    ):
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=ADV_CHECK + 1))
+        await hass.async_block_till_done()
+        assert not coordinator.switched_on and connector.calls == 1  # the advertisement from before the drop
+        latest = make_service_info()  # the gun advertises again, same content
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2 * ADV_CHECK + 2))
+        await wait_until(lambda: coordinator.connected)
+    assert coordinator.switched_on and connector.calls == 2
 
 
 async def test_unanswered_requests_end_the_session_with_backoff(hass, entry, connector):
