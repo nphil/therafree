@@ -6,7 +6,7 @@ Home Assistant integration (domain `therafree`) and Lovelace card for Therabody 
 
 | Path | What it is |
 |---|---|
-| `custom_components/therafree/` | The integration: `protocol.py`, `link.py`, `coordinator.py`, `usage.py`, entities, `number.py`, `switch.py`, `websocket_api.py`, `config_flow.py`, `strings.json` (= `translations/en.json`) |
+| `custom_components/therafree/` | The integration: `protocol.py`, `link.py`, `coordinator.py`, `usage.py`, `pressure.py`, entities, `number.py`, `switch.py`, `websocket_api.py`, `config_flow.py`, `strings.json` (= `translations/en.json`) |
 | `custom_components/therafree/brand/` | Eight brand PNGs served by HA; rendered by `tools/render_brand.py`; `icon.svg` is the hand-authored vector |
 | `custom_components/therafree/www/therafree-card.js` | Built card (committed) |
 | `card/` | Card source (Lit + TypeScript + esbuild) |

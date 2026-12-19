@@ -58,6 +58,8 @@ The status request round trip takes about 0.15 to 0.2 s. The `0x55 01` pushes th
 
 Force is pounds. The app's meter has six bars; the full scale depends on the model (by the app's model name: Mini+ 25 lb, Mini 3rd gen 23, Sense 27, Prime 40, Pro Plus and G6 Prime 45, Prime Plus 6 30, otherwise 60). The percentage is force over full scale; the label is None at 0, Low under 30 %, Optimal from 30 to 60 %, High above 60 %. How the app lights its bars exactly was not captured; TheraFree lights the percentage rounded up to the next sixth.
 
+The reading is noisy: under a steady hand it moves 2 to 4 lb between replies (live: 11, 13, 14, 14, 11, 13, 11, 8 lb pressing hard). The gun refreshes it about every 0.2 to 0.3 s. TheraFree smooths it before showing it (see architecture).
+
 ## Session policy
 
 Connect when an advertisement is heard (bounded to 10 s). Start notifications on FFE1, request version once, then status every 0.25 s while running and every 3 s in standby, one request at a time, 3 s reply timeout. Control commands take the same turn: they wait for the poll in progress, and a poll follows right after. Disconnect after 5 minutes of continuous standby. A missing control ack fails that call only; three missing status replies in a row end the session.

@@ -36,6 +36,7 @@ from .const import (
     title_for,
 )
 from .link import QUIET_AFTER_SAFETY, SHUTDOWN_TIMEOUT, NotConnected, ReplyTimeout, TheraLink
+from .pressure import ForceSmoother
 from .usage import UsageTracker
 
 _LOGGER = logging.getLogger(__name__)
@@ -71,6 +72,7 @@ class TheraCoordinator:
             on_link=self._on_link,
         )
         self.usage = UsageTracker()
+        self.force = ForceSmoother()
         self.status: protocol.Status | None = None
         self.connected = False
         self.battery: int | None = None
@@ -256,7 +258,8 @@ class TheraCoordinator:
             "speed_level": status.speed_level if status and status.running else None,
             "setpoint_rpm": status.setpoint_rpm if status else None,
             "live_rpm": status.live_rpm if status else None,
-            "force": status.force if status else None,
+            "force": self.force.value if status and status.running else None,  # smoothed, whole pounds
+            "force_raw": status.force if status else None,
             "battery": self.battery,
             "charging": status.charging if status else None,
             "last_seen": self.last_seen.isoformat() if self.last_seen else None,
@@ -322,6 +325,7 @@ class TheraCoordinator:
         else:
             self.usage.end(now)
             self.status = None
+            self.force.reset()
             if dropped:
                 # The gun hung up: it went to sleep. A later advertisement turns it back on.
                 self._last_adv = None
@@ -338,6 +342,10 @@ class TheraCoordinator:
             self.last_seen = now_utc
         if status.running and protocol.MIN_RPM <= status.setpoint_rpm <= protocol.MAX_RPM:
             self.last_rpm = status.setpoint_rpm
+        if status.running:
+            self.force.add(status.force)
+        else:
+            self.force.reset()
         self.usage.update(status.running, dt_util.now())
         # Replies come four times a second while running; entities hear about it only when what they show changed.
         signature = (

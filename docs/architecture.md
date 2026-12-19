@@ -16,6 +16,7 @@ advertisement ──► TheraCoordinator ──► TheraLink (one background tas
 | `link.py` | Session manager and link policy (backoff, standby safety, release, stop), status polling and `async_set_rpm` |
 | `coordinator.py` | State of one gun, advertisement callback, listeners, live snapshot, `async_set_rpm` and the remembered speed |
 | `usage.py` | Last session, last used, used today (midnight reset, 30 s pause merge) |
+| `pressure.py` | Smooths the noisy force reading for the card (median of five, exponential average, 1 lb deadband, instant 0 on release) |
 | `shutdown.py` | Process-lifetime shutdown latch |
 | `sensor.py`, `binary_sensor.py`, `number.py`, `switch.py`, `entity.py` | Entities (translation keys, unique id `<ADDRESS>_<key>`) |
 | `const.py` | Domain, timings, and the pressure meter's full scale per model |
@@ -58,7 +59,7 @@ Entities write only when a value changes. Last seen is rounded to a minute, Sign
 ## WebSocket contract (no admin needed)
 
 - `{"type": "therafree/list"}` returns a list of `{entry_id, title, address, model, entity_ids: {key: entity_id}}`; keys are `battery, charging, switched_on, running, speed, percussions, last_used, last_session, used_today, needs_charge, last_seen, signal, set_speed, motor`. The number's entity id ends in `_speed` and the sensor's too: they differ by domain (`number.` and `sensor.`), so match by key.
-- `{"type": "therafree/subscribe", "entry_id": ...}` answers with a result, then events now and on every status reply or link change: `{connected, switched_on, state, speed_level, setpoint_rpm, live_rpm, force, battery, charging, last_seen, force_full_scale, rpm_min, rpm_max, rpm_step, rpm_presets, last_rpm}`. `force` is pounds of force. The last six fields describe the model and the remembered speed and are present even when the gun is not connected: `force_full_scale` is pounds that fill the pressure meter, `rpm_presets` the speeds of buttons 1, 2, 3, `last_rpm` the speed Start uses. While the motor runs, snapshots arrive about four times a second. `state` is `standby`, `running`, `pause`, `preset_running`, `locked`, or `null` when not connected. `last_seen` is an ISO timestamp or `null`. Unknown entry: error `not_found`.
+- `{"type": "therafree/subscribe", "entry_id": ...}` answers with a result, then events now and on every status reply or link change: `{connected, switched_on, state, speed_level, setpoint_rpm, live_rpm, force, force_raw, battery, charging, last_seen, force_full_scale, rpm_min, rpm_max, rpm_step, rpm_presets, last_rpm}`. `force` is pounds of force, smoothed (`pressure.py`: median of the last five readings, an exponential average, a 1 lb deadband, and 0 at once after two zero readings); `force_raw` is the gun's own reading. The last six fields describe the model and the remembered speed and are present even when the gun is not connected: `force_full_scale` is pounds that fill the pressure meter, `rpm_presets` the speeds of buttons 1, 2, 3, `last_rpm` the speed Start uses. While the motor runs, snapshots arrive about four times a second. `state` is `standby`, `running`, `pause`, `preset_running`, `locked`, or `null` when not connected. `last_seen` is an ISO timestamp or `null`. Unknown entry: error `not_found`.
 
 ## Card
 

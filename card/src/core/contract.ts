@@ -36,6 +36,8 @@ export interface LiveSnapshot {
   setpoint_rpm: number | null;
   live_rpm: number | null;
   force: number | null;
+  /** The gun's raw reading behind `force` (which is smoothed: median, average and a 1 lb deadband). */
+  force_raw?: number | null;
   battery: number | null;
   charging: boolean | null;
   last_seen: string | null;

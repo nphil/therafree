@@ -132,6 +132,7 @@ async def test_websocket_list_and_subscribe(hass, entry, connector, hass_ws_clie
         "setpoint_rpm": 1750,
         "live_rpm": 1735,
         "force": 0,
+        "force_raw": 0,
         "battery": 43,
         "charging": False,
         "last_seen": event["last_seen"],

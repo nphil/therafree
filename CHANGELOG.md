@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+- **Steadier pressure.** The gun's force reading jumps 2 to 4 lb between replies even under a steady hand. The integration now smooths it (median of the last five readings, an average, and a 1 lb deadband) so the card's meter holds still while you hold still. A press shows within about 0.75 s, and lifting the head reads 0 within about 0.5 s. The raw reading is still in the card's live data as `force_raw`.
+
 ## 0.2.1
 
 - **Fix: switching the gun off and on again was not noticed.** Home Assistant only reports an advertisement whose content changed, and the gun's never changes, so a gun switched back on within a few minutes stayed "off" and was never connected (no live data, no controls on the card). TheraFree now also checks Home Assistant's latest advertisement for the gun every 2 s.
